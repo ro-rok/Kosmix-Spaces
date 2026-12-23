@@ -3,6 +3,7 @@ from typing import List, Dict, Optional
 from datetime import datetime
 from xml.etree.ElementTree import Element, SubElement, tostring
 from xml.dom import minidom
+from urllib.parse import quote
 
 from app.db.mongodb import get_database
 from app.core.config import get_settings
@@ -137,6 +138,23 @@ async def generate_sitemap_xml() -> str:
         priority = SubElement(url, 'priority')
         priority.text = '0.8'
     
+    # The blog index and every published article
+    blogs = await db.blogs.find(
+        {'status': 'published'}, {'slug': 1, 'updatedAt': 1}
+    ).to_list(length=None)
+    
+    for blog in [{'slug': '/blog'}] + blogs:
+        if not blog.get('slug'):
+            continue
+        
+        url = SubElement(urlset, 'url')
+        SubElement(url, 'loc').text = f"{settings.SITE_URL}{quote(blog['slug'], safe='/:')}"
+        updated_at = blog.get('updatedAt')
+        if isinstance(updated_at, datetime):
+            SubElement(url, 'lastmod').text = updated_at.strftime('%Y-%m-%d')
+        SubElement(url, 'changefreq').text = 'weekly'
+        SubElement(url, 'priority').text = '0.6'
+    
     # Convert to pretty XML string
     xml_string = _prettify_xml(urlset)
     
@@ -212,7 +230,8 @@ async def get_sitemap_stats() -> Dict[str, any]:
     })
     
     # Static pages count
-    static_count = 6  # /, /explore, /how-it-works, /trust, /partners, /contact
+    static_count = 7  # /, /explore, /how-it-works, /trust, /partners, /contact, /blog
+    blog_count = await db.blogs.count_documents({'status': 'published'})
     
     # Cache status
     cache_valid = False
@@ -225,7 +244,7 @@ async def get_sitemap_stats() -> Dict[str, any]:
             cache_valid = cache_age < settings.SITEMAP_CACHE_TTL
     
     return {
-        'totalUrls': listing_count + static_count,
+        'totalUrls': listing_count + static_count + blog_count,
         'listingUrls': listing_count,
         'staticUrls': static_count,
         'cacheValid': cache_valid,
