@@ -42,6 +42,8 @@ async def create_premium_listing(partner_id: str, listing_data: dict) -> dict:
         exactAddress=listing_data.get("exactAddress"),  # Internal only
         nearMetro=listing_data.get("nearMetro", False),
         metroNote=listing_data.get("metroNote"),
+        parking=listing_data.get("parking") or "NONE",
+        powerBackup=listing_data.get("powerBackup", False),
         accessHours=listing_data.get("accessHours", "9 AM - 9 PM"),
         weekendAccess=listing_data.get("weekendAccess", False)
     )
