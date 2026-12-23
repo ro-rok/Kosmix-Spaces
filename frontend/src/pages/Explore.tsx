@@ -248,8 +248,10 @@ export default function Explore() {
   const handleSuggestedSearch = (localityId: string) => {
     setFilters({
       ...initialFilters,
+      city: ['Delhi', 'Noida', 'Gurugram'],
       locality: [localityId]
     });
+    updateSearchQuery('');
   };
 
   const handleLocalitySelect = (localityId: string) => {

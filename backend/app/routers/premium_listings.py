@@ -29,7 +29,7 @@ from app.services.premium_listing_service import (
     submit_listing_for_review,
     get_partner_listings,
     increment_listing_view,
-    listing_to_public_response
+    listing_to_internal_response
 )
 from app.services.cloudinary_service import (
     upload_image, 
@@ -257,7 +257,7 @@ async def submit_listing_with_photos(
             "ok": True,
             "listingId": listing_id,
             "message": "Listing submitted successfully",
-            "listing": listing_to_public_response(final_listing)
+            "listing": listing_to_internal_response(final_listing)
         }
         
     except Exception as e:
@@ -311,7 +311,7 @@ async def get_partner_listings_endpoint(
     )
     
     return {
-        "items": [listing_to_public_response(listing) for listing in listings],
+        "items": [listing_to_internal_response(listing) for listing in listings],
         "total": total,
         "page": page,
         "pageSize": pageSize
@@ -355,7 +355,7 @@ async def get_listing(
     if not listing:
         raise HTTPException(status_code=404, detail="Listing not found")
     
-    return listing_to_public_response(listing)
+    return listing_to_internal_response(listing)
 
 
 @router.put("/listings/{listing_id}", response_model=dict)
@@ -406,7 +406,7 @@ async def update_listing(
         # Refresh listing data
         listing = await get_premium_listing(listing_id, partner_id)
     
-    return listing_to_public_response(listing)
+    return listing_to_internal_response(listing)
 
 
 @router.put("/listings/{listing_id}/offerings/{offering_type}", response_model=dict)
@@ -456,7 +456,7 @@ async def update_listing_offering(
         )
         listing = await get_premium_listing(listing_id, partner_id)
     
-    return listing_to_public_response(listing)
+    return listing_to_internal_response(listing)
 
 
 @router.post("/listings/{listing_id}/offerings/{offering_type}/photos", response_model=PhotoUploadResponse)
@@ -671,7 +671,7 @@ async def update_listing_basic_info(
         )
         listing = await get_premium_listing(listing_id, partner_id)
     
-    return listing_to_public_response(listing)
+    return listing_to_internal_response(listing)
 
 
 @router.put("/listings/{listing_id}/location")
@@ -742,7 +742,7 @@ async def update_listing_location(
         )
         listing = await get_premium_listing(listing_id, partner_id)
     
-    return listing_to_public_response(listing)
+    return listing_to_internal_response(listing)
 
 
 @router.post("/listings/{listing_id}/validate")
@@ -775,7 +775,7 @@ async def submit_listing(
     return {
         "ok": True,
         "message": "Listing submitted for review",
-        "listing": listing_to_public_response(listing)
+        "listing": listing_to_internal_response(listing)
     }
 
 
@@ -796,7 +796,7 @@ async def reorder_photos(
         photo_order=photo_order
     )
     
-    return listing_to_public_response(listing)
+    return listing_to_internal_response(listing)
 
 
 @router.post("/listings/{listing_id}/save")
@@ -1027,7 +1027,7 @@ async def update_listing_availability(
         return {
             "ok": True,
             "message": f"Availability status updated to {availability_status}",
-            "listing": listing_to_public_response(listing)
+            "listing": listing_to_internal_response(listing)
         }
         
     except HTTPException:

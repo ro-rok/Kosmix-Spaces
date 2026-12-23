@@ -1,6 +1,6 @@
 """Premium listing management service."""
 from datetime import datetime
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 from bson import ObjectId
 from app.db.mongodb import get_database
 from app.models.premium_listing import (
@@ -15,6 +15,7 @@ from app.models.premium_listing import (
 )
 from app.services.slug_service import ensure_unique_slug, find_listing_by_slug
 from app.core.errors import NotFoundError, ValidationError
+from app.schemas.public_listing import PublicListing
 
 
 async def create_premium_listing(partner_id: str, listing_data: dict) -> dict:
@@ -479,8 +480,42 @@ def _get_default_offering_title(offering_type: OfferingType) -> str:
     return titles.get(offering_type, offering_type.replace("-", " ").title())
 
 
+# Seats are counted from the spaces a team works in. Meeting rooms and event
+# spaces only count when a listing offers nothing else, so a 200-person event
+# space does not make a venue look like it has 200 seats.
+SEAT_OFFERINGS = ("private-offices", "dedicated-desks", "hot-desks")
+ROOM_OFFERINGS = ("meeting-rooms", "event-spaces")
+
+
+def get_seat_range(offerings: dict) -> Tuple[Optional[int], Optional[int]]:
+    """Get the smallest and largest capacity across a listing's enabled offerings.
+
+    The listing builder saves capacity as min/max; migrated listings use
+    minSeats/maxSeats.
+    """
+    enabled = {t: o for t, o in offerings.items() if o.get("enabled", False)}
+    counted = [o for t, o in enabled.items() if t in SEAT_OFFERINGS] or list(enabled.values())
+    capacities = [o["capacity"] for o in counted if isinstance(o.get("capacity"), dict)]
+    
+    def values(*keys: str) -> List[int]:
+        found = (next((c[k] for k in keys if c.get(k) is not None), None) for c in capacities)
+        return [v for v in found if isinstance(v, (int, float))]
+    
+    return min(values("min", "minSeats"), default=None), max(values("max", "maxSeats"), default=None)
+
+
 def listing_to_public_response(listing: dict, enquiry_created: bool = False) -> dict:
-    """Convert internal listing to public API response."""
+    """Convert a listing for unauthenticated routes, keeping only allow-listed fields."""
+    internal = listing_to_internal_response(listing, enquiry_created=enquiry_created)
+    return PublicListing.model_validate(internal).model_dump(exclude_unset=True)
+
+
+def listing_to_internal_response(listing: dict, enquiry_created: bool = False) -> dict:
+    """Convert a listing for authenticated partner and admin routes.
+
+    Includes internal fields such as adminNotes. Never return this from a public
+    route: use listing_to_public_response instead.
+    """
     # Handle missing slugData for legacy listings
     slug_data = listing.get("slugData", {})
     slug = slug_data.get("slug") if slug_data else None
@@ -495,7 +530,6 @@ def listing_to_public_response(listing: dict, enquiry_created: bool = False) -> 
     # Get location data safely
     location = listing.get("location", {})
     
-    # Remove internal fields
     public_listing = {
         "listingId": str(listing["_id"]),
         "slug": slug,
@@ -595,19 +629,7 @@ def listing_to_public_response(listing: dict, enquiry_created: bool = False) -> 
             public_listing["budgetBand"] = "₹₹₹"
     
     # Derive seat capacity from offerings
-    min_seats = None
-    max_seats = None
-    for offering in listing.get("offerings", {}).values():
-        if offering.get("enabled", False) and offering.get("capacity"):
-            capacity = offering["capacity"]
-            if isinstance(capacity, dict):
-                if capacity.get("minSeats") is not None:
-                    if min_seats is None or capacity["minSeats"] < min_seats:
-                        min_seats = capacity["minSeats"]
-                if capacity.get("maxSeats") is not None:
-                    if max_seats is None or capacity["maxSeats"] > max_seats:
-                        max_seats = capacity["maxSeats"]
-    
+    min_seats, max_seats = get_seat_range(listing.get("offerings", {}))
     public_listing["seatCapacityMin"] = min_seats or 1
     public_listing["seatCapacityMax"] = max_seats or min_seats or 10
     

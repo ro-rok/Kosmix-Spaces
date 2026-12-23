@@ -46,15 +46,15 @@
 **Description**: Get public listings with filters  
 **Authentication**: None  
 **Query Parameters**:
-- `locality` (optional): Filter by locality
-- `budgetBandId` (optional): Filter by budget band
-- `teamSizeBand` (optional): Filter by team size
-- `spaceType` (optional): Filter by space type
-- `nearMetro` (optional): Filter by metro proximity
-- `parking` (optional): Filter by parking availability
-- `powerBackup` (optional): Filter by power backup
-- `gstInvoice` (optional): Filter by GST invoice availability
-- `sort` (optional): Sort order (`best_match`, `budget_low`, `recent_verified`)
+- `query` (optional): Search text; every word must appear in the name, locality, city, overview or amenities
+- `city` (optional, repeatable): City name
+- `locality` (optional, repeatable): Locality ID or name, or `other-locality` for areas not in the approved list
+- `budgetBand` (optional, repeatable): Monthly desk or office price: `5k-10k`, `10k-20k`, `20k-40k`, `40k-80k`, `80k+`
+- `teamSize` (optional): `1-5`, `50+` or a single number
+- `meetingRooms`, `privateOffice`, `nearMetro` (optional): Only listings that offer these
+- `amenities` (optional, repeatable): Listings must have all of them
+- `verifiedOnly` (optional): Accepted, but has no effect because only verified listings are public
+- `sort` (optional): Sort order (`best_match`, `most_enquired`, `budget_low`). `budget_low` orders by the cheapest monthly desk or office; listings without a monthly price come last
 - `page` (optional): Page number (default: 1)
 - `pageSize` (optional): Items per page (default: 20, max: 100)
 
@@ -72,6 +72,8 @@
 **Description**: Get public listing detail by slug  
 **Authentication**: None  
 **Response**: Detailed listing object
+
+**Privacy**: Public listing routes return only the fields declared in `backend/app/schemas/public_listing.py`. Internal fields such as `adminNotes` are available only on the partner and admin routes. Coordinates are rounded to 2 decimal places, and `exactAddress` stays `null` until the same session has submitted an enquiry for that listing.
 
 ### POST `/api/public/leads`
 **Description**: Create an enquiry lead  

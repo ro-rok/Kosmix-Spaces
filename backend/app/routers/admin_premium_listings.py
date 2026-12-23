@@ -3,7 +3,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, HTTPException
 from app.core.security import require_admin
 from app.db.mongodb import get_database
-from app.services.premium_listing_service import listing_to_public_response
+from app.services.premium_listing_service import listing_to_internal_response
 from bson import ObjectId
 import datetime
 
@@ -35,7 +35,7 @@ async def get_admin_premium_listings(
     result = []
     for listing in listings:
         try:
-            formatted_listing = listing_to_public_response(listing)
+            formatted_listing = listing_to_internal_response(listing)
             result.append(formatted_listing)
         except Exception as e:
             print(f"Error formatting listing {listing.get('_id')}: {e}")
@@ -69,7 +69,7 @@ async def get_admin_premium_listing(
     
     # Format using the proper response formatter
     try:
-        return listing_to_public_response(listing)
+        return listing_to_internal_response(listing)
     except Exception as e:
         # Fallback for listings that might not have all required fields
         listing["_id"] = str(listing["_id"])
@@ -303,7 +303,7 @@ async def update_listing_availability_admin(
         return {
             "ok": True,
             "message": f"Availability status updated to {availability_status}",
-            "listing": listing_to_public_response(updated_listing)
+            "listing": listing_to_internal_response(updated_listing)
         }
         
     except HTTPException:

@@ -1,5 +1,6 @@
 import { Search, MessageCircle, RotateCcw, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useLocalities } from '@/hooks/useApi';
 import { SearchFilters } from '@/types/models';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 
@@ -11,16 +12,6 @@ interface SearchEmptyStateProps {
   className?: string;
 }
 
-// Popular localities for suggestions
-const suggestedLocalities = [
-  { id: 'connaught-place', name: 'Connaught Place' },
-  { id: 'gurgaon', name: 'Gurgaon' },
-  { id: 'noida', name: 'Noida' },
-  { id: 'south-delhi', name: 'South Delhi' },
-  { id: 'dwarka', name: 'Dwarka' },
-  { id: 'lajpat-nagar', name: 'Lajpat Nagar' },
-];
-
 export function SearchEmptyState({
   filters,
   searchQuery,
@@ -28,6 +19,9 @@ export function SearchEmptyState({
   onSuggestedSearch,
   className
 }: SearchEmptyStateProps) {
+  const { data: localitiesData } = useLocalities();
+  const suggestedLocalities = (localitiesData?.localities || []).filter((l) => l.popular).slice(0, 6);
+
   // Check if any filters are active (excluding default Delhi NCR)
   const isDefaultDelhiNCR = filters.city.length === 3 && 
     filters.city.includes('Delhi') && 
@@ -108,7 +102,7 @@ export function SearchEmptyState({
         </div>
 
         {/* Suggested Localities */}
-        {!hasActiveFilters && onSuggestedSearch && (
+        {!hasActiveFilters && onSuggestedSearch && suggestedLocalities.length > 0 && (
           <div className="mt-8">
             <p className="text-sm font-medium text-muted-foreground mb-3">
               Try searching in popular areas:

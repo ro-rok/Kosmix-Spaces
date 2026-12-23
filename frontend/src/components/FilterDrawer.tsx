@@ -16,17 +16,18 @@ interface FilterDrawerProps {
   onClear: () => void;
 }
 
-// Common amenities for multi-select with icons
+// Common amenities for multi-select with icons.
+// Values must match the amenity names saved by the listing builder.
 const commonAmenities = [
   { value: 'High-speed WiFi', label: 'High-Speed WiFi', icon: getAmenityIcon('High-speed WiFi') },
   { value: 'Parking', label: 'Parking', icon: getAmenityIcon('Parking') },
   { value: 'Cafeteria', label: 'Cafeteria', icon: getAmenityIcon('Cafeteria') },
   { value: 'Printer/Scanner', label: 'Printer/Scanner', icon: getAmenityIcon('Printer/Scanner') },
-  { value: '24/7 Reception', label: '24/7 Reception', icon: getAmenityIcon('24/7 Reception') },
+  { value: 'Reception', label: 'Reception', icon: getAmenityIcon('Reception') },
   { value: 'Security', label: 'Security', icon: getAmenityIcon('Security') },
   { value: 'Housekeeping', label: 'Housekeeping', icon: getAmenityIcon('Housekeeping') },
   { value: 'Lounge Area', label: 'Lounge Area', icon: getAmenityIcon('Lounge Area') },
-  { value: 'Phone Booths', label: 'Phone Booths', icon: getAmenityIcon('Phone Booths') },
+  { value: 'Phone Booth', label: 'Phone Booth', icon: getAmenityIcon('Phone Booth') },
   { value: 'Lockers', label: 'Lockers', icon: getAmenityIcon('Lockers') },
 ];
 

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, MapPin, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,12 +30,24 @@ export function SearchBar({
   const { data: localitiesData } = useLocalities();
   const localities = localitiesData?.localities || localitiesData?.flat || [];
 
+  // The query the parent already knows about
+  const syncedQuery = useRef(initialValue);
+
   // Call onSearch when debounced query changes
   useEffect(() => {
-    if (onSearch && debouncedQuery !== initialValue) {
+    if (onSearch && debouncedQuery !== syncedQuery.current) {
+      syncedQuery.current = debouncedQuery;
       onSearch(debouncedQuery);
     }
-  }, [debouncedQuery, onSearch, initialValue]);
+  }, [debouncedQuery, onSearch]);
+
+  // Follow changes made by the parent, such as "Clear all"
+  useEffect(() => {
+    if (initialValue !== syncedQuery.current) {
+      syncedQuery.current = initialValue;
+      setQuery(initialValue);
+    }
+  }, [initialValue]);
 
   const filteredLocalities = useMemo(() => {
     if (!query.trim()) return localities.filter((l) => l.popular).slice(0, 6);

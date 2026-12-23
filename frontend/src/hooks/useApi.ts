@@ -24,11 +24,11 @@ export function useLocalities() {
           flat: data
         };
       }
-      // New structured format - API returns { by_city, flat }
+      // Structured format - API returns { by_city, localities }
       return {
-        localities: data.flat || [],
+        localities: data.localities || [],
         by_city: data.by_city || {},
-        flat: data.flat || []
+        flat: data.localities || []
       };
     }
   });

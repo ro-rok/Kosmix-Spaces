@@ -36,7 +36,7 @@ export default function Index() {
   const { data: localitiesData } = useLocalities();
   const localities = localitiesData?.localities || localitiesData?.flat || [];
   const { data: featuredListingsData } = useListings({
-    sort: "recent_verified",
+    sort: "best_match",
     pageSize: 6,
   });
 
@@ -60,7 +60,10 @@ export default function Index() {
 
   const handleBrowse = () => {
     const params = new URLSearchParams();
+    if (selectedCity) params.set("city", selectedCity);
     if (selectedLocality) params.set("locality", selectedLocality);
+    if (selectedTeamSize) params.set("teamSize", selectedTeamSize);
+    if (selectedBudget) params.set("budget", selectedBudget);
     navigate(`/explore?${params.toString()}`);
   };
 

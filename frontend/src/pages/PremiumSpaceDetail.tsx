@@ -288,7 +288,7 @@ export default function PremiumSpaceDetail() {
   const breadcrumbSchema = generateBreadcrumbSchema([
     { name: "Home", url: "/" },
     { name: "Explore", url: "/explore" },
-    { name: listing.locality, url: `/explore?locality=${listing.localityId}` },
+    { name: listing.locality, url: `/explore?locality=${encodeURIComponent(listing.locality)}` },
     { name: listing.displayName, url: `/spaces${listing.slug}` }
   ]);
 
@@ -326,7 +326,6 @@ export default function PremiumSpaceDetail() {
       "priceCurrency": "INR",
       "availability": "https://schema.org/InStock"
     })) : undefined,
-    "numberOfRooms": listing.seatCapacityMax || undefined,
     "maximumAttendeeCapacity": listing.seatCapacityMax || undefined
   };
 
@@ -359,7 +358,7 @@ export default function PremiumSpaceDetail() {
             </Link>
             <span className="text-muted-foreground">/</span>
             <Link 
-              to={`/explore?locality=${listing.localityId}`} 
+              to={`/explore?locality=${encodeURIComponent(listing.locality)}`} 
               className="text-muted-foreground hover:text-primary transition-colors"
             >
               {listing.locality}

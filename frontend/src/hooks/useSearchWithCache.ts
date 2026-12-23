@@ -32,23 +32,24 @@ export function useSearchWithCache(params: SearchParams) {
   }, [debouncedQuery, params.sort, params.page]);
 
   // Convert frontend filters to API parameters
+  const { filters } = params;
   const apiParams = {
-    // Map locality array to single locality (API limitation)
-    locality: params.filters.locality.length > 0 ? params.filters.locality[0] : undefined,
-    budgetBandId: params.filters.budgetBand.length > 0 ? params.filters.budgetBand.join(',') : undefined,
-    teamSizeBand: params.filters.teamSize || undefined,
-    // Map boolean filters to API format
-    nearMetro: params.filters.meetingRooms ? true : undefined,
-    parking: params.filters.privateOffice ? 'required' : undefined,
-    powerBackup: params.filters.verifiedOnly ? true : undefined,
+    query: debouncedQuery.trim() || undefined,
+    // All three cities is the "no preference" default, so it is not sent
+    city: filters.city.length < 3 ? filters.city : undefined,
+    locality: filters.locality,
+    budgetBand: filters.budgetBand,
+    teamSize: filters.teamSize || undefined,
+    meetingRooms: filters.meetingRooms || undefined,
+    privateOffice: filters.privateOffice || undefined,
+    verifiedOnly: filters.verifiedOnly || undefined,
+    amenities: filters.amenities,
     // Map sort options to API format
-    sort: (params.sort === 'recommended' ? 'best_match' : 
-          params.sort === 'most-enquired' ? 'recent_verified' : 
-          'budget_low') as 'best_match' | 'recent_verified' | 'budget_low',
+    sort: (params.sort === 'most-enquired' ? 'most_enquired' :
+          params.sort === 'budget-low' ? 'budget_low' :
+          'best_match') as 'best_match' | 'most_enquired' | 'budget_low',
     page: params.page,
     pageSize: params.pageSize || 12,
-    // Add search query if present
-    ...(debouncedQuery && { search: debouncedQuery })
   };
 
   const {

@@ -196,7 +196,7 @@ export const api = {
     getLocalities: () => 
       apiRequest<{
         by_city: Record<string, Array<{ id: string; name: string; popular: boolean; metroConnected?: boolean }>>;
-        flat: Array<{ id: string; name: string; city: string; popular: boolean; metroConnected?: boolean }>;
+        localities: Array<{ id: string; name: string; city: string; popular: boolean; metroConnected?: boolean }>;
       }>("/public/localities", {}, "localities", 600000),
 
     // Cities - cache for 30 minutes
@@ -211,23 +211,27 @@ export const api = {
 
     // Premium listings - cache based on params
     getListings: (params: {
-      locality?: string;
-      budgetBandId?: string;
-      teamSizeBand?: string;
-      spaceType?: string;
-      nearMetro?: boolean;
-      parking?: string;
-      powerBackup?: boolean;
-      gstInvoice?: boolean;
-      sort?: "best_match" | "budget_low" | "recent_verified";
+      query?: string;
+      city?: string[];
+      locality?: string[];
+      budgetBand?: string[];
+      teamSize?: string;
+      meetingRooms?: boolean;
+      privateOffice?: boolean;
+      verifiedOnly?: boolean;
+      amenities?: string[];
+      sort?: "best_match" | "most_enquired" | "budget_low";
       page?: number;
       pageSize?: number;
     } = {}) => {
       const searchParams = new URLSearchParams();
       Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          searchParams.append(key, String(value));
-        }
+        // Lists are sent as repeated parameters
+        (Array.isArray(value) ? value : [value]).forEach((item) => {
+          if (item !== undefined && item !== null) {
+            searchParams.append(key, String(item));
+          }
+        });
       });
       
       const cacheKey = `premium-listings-${searchParams.toString()}`;

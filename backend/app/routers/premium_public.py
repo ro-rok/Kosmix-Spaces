@@ -7,10 +7,25 @@ from app.services.premium_listing_service import (
     increment_listing_enquiry,
     listing_to_public_response
 )
+from app.services.listing_search import (
+    build_budget_filter,
+    build_locality_filter,
+    build_team_size_filter,
+    build_text_filter,
+    lowest_monthly_price,
+    parse_team_size,
+    split_values
+)
 from app.services.slug_service import find_listing_by_slug
 from app.services.lead_service import create_lead, build_whatsapp_link
 from app.services.visit_service import create_visit_request
 from app.schemas.lead import EnquiryLeadCreate, LeadCreateResponse
+from app.schemas.public_listing import (
+    PublicListing,
+    PublicListingItems,
+    PublicListingPage,
+    PublicRelatedListings
+)
 from app.schemas.visit import SiteVisitCreate, VisitCreateResponse
 from app.core.errors import NotFoundError
 from app.db.mongodb import get_database
@@ -69,19 +84,20 @@ async def get_localities():
     }
 
 
-@router.get("/listings")
+@router.get("/listings", response_model=PublicListingPage, response_model_exclude_unset=True)
 async def get_enhanced_listings(
     # Search and filtering
     query: Optional[str] = Query(None, description="Search query for listings"),
-    locality: Optional[str] = Query(None, description="Filter by locality (single value)"),
-    budgetBand: Optional[str] = Query(None, description="Filter by budget band (single value)"),
+    city: Optional[List[str]] = Query(None, description="Filter by city name (repeatable)"),
+    locality: Optional[List[str]] = Query(None, description="Filter by locality ID or name (repeatable)"),
+    budgetBand: Optional[List[str]] = Query(None, description="Filter by monthly budget band, e.g. 10k-20k (repeatable or comma-separated)"),
     teamSize: Optional[str] = Query(None, description="Filter by team size"),
     
     # Amenity filters
     meetingRooms: Optional[bool] = Query(None, description="Filter by meeting rooms availability"),
     privateOffice: Optional[bool] = Query(None, description="Filter by private office availability"),
     verifiedOnly: Optional[bool] = Query(None, description="Show only verified listings"),
-    amenities: Optional[str] = Query(None, description="Filter by amenities (comma-separated)"),
+    amenities: Optional[List[str]] = Query(None, description="Listings must have all of these amenities (repeatable or comma-separated)"),
     
     # Legacy filters for backward compatibility
     budgetBandId: Optional[str] = Query(None, description="Legacy budget band filter"),
@@ -112,103 +128,47 @@ async def get_enhanced_listings(
         # Removed the requirement for enabled offerings - approved listings should be visible
     }
     
-    # Text search
+    # Each entry must match; a filter with several choices is one "$or" entry
+    conditions = []
+    
     if query:
-        query_filter["$text"] = {"$search": query}
+        conditions.extend(build_text_filter(query))
     
-    # Locality filter (handle single value)
+    if city:
+        conditions.append({"location.city": {"$in": city}})
+    
     if locality:
-        query_filter["location.locality"] = locality
+        conditions.append({"$or": await build_locality_filter(locality)})
     
-    # Legacy locality filter
-    if budgetBandId:
-        # Map legacy budget band to new format
-        if not budgetBand:
-            budgetBand = budgetBandId
+    budget_clauses = build_budget_filter(split_values(budgetBand) or split_values([budgetBandId or ""]))
+    if budget_clauses:
+        conditions.append({"$or": budget_clauses})
     
-    # Team size filter
     team_size_filter = teamSize or teamSizeBand
     if team_size_filter:
-        # Filter by offerings that can accommodate the team size
-        # Team size can be a number or a range string like "1-5", "10-20", etc.
         try:
-            if isinstance(team_size_filter, str):
-                # Parse range like "1-5" or single number
-                if '-' in team_size_filter:
-                    min_size, max_size = map(int, team_size_filter.split('-'))
-                else:
-                    min_size = int(team_size_filter)
-                    max_size = min_size
-            else:
-                min_size = int(team_size_filter)
-                max_size = min_size
-            
-            # Add filter for offerings that can accommodate this team size
-            # Check if any enabled offering has capacity that matches
-            team_size_filters = []
-            for offering_type in ["private-offices", "dedicated-desks", "hot-desks", "meeting-rooms", "event-spaces"]:
-                # Check if offering is enabled and has capacity
-                capacity_path = f"offerings.{offering_type}.capacity"
-                enabled_path = f"offerings.{offering_type}.enabled"
-                
-                # For private offices, check minSeats/maxSeats
-                if offering_type == "private-offices":
-                    team_size_filters.append({
-                        enabled_path: True,
-                        f"{capacity_path}.minSeats": {"$lte": max_size},
-                        f"{capacity_path}.maxSeats": {"$gte": min_size}
-                    })
-                # For other offerings, check if capacity matches
-                else:
-                    team_size_filters.append({
-                        enabled_path: True,
-                        "$or": [
-                            {f"{capacity_path}.seats": {"$gte": min_size, "$lte": max_size}},
-                            {f"{capacity_path}.minSeats": {"$lte": max_size}, f"{capacity_path}.maxSeats": {"$gte": min_size}},
-                            {f"{capacity_path}.capacity": {"$gte": min_size, "$lte": max_size}}
-                        ]
-                    })
-            
-            if team_size_filters:
-                # Add to existing $or or create new one
-                if "$or" in query_filter:
-                    # Merge with existing $or conditions
-                    existing_or = query_filter.get("$or", [])
-                    if isinstance(existing_or, list):
-                        query_filter["$or"] = existing_or + team_size_filters
-                    else:
-                        query_filter["$or"] = [existing_or] + team_size_filters
-                else:
-                    query_filter["$or"] = team_size_filters
-        except (ValueError, AttributeError):
+            conditions.append({"$or": build_team_size_filter(*parse_team_size(team_size_filter))})
+        except ValueError:
             # Invalid team size format, skip filtering
             pass
     
-    # Verified only filter
-    if verifiedOnly:
-        query_filter["verificationStatus"] = "APPROVED_VERIFIED"
+    # verifiedOnly needs no condition: only verified listings are ever public
     
-    # Metro proximity filter
     if nearMetro:
-        query_filter["location.nearMetro"] = True
-    
-    # Offering-specific filters
-    offering_filters = []
+        conditions.append({"location.nearMetro": True})
     
     if meetingRooms:
-        offering_filters.append({"offerings.meeting-rooms.enabled": True})
+        conditions.append({"offerings.meeting-rooms.enabled": True})
     
     if privateOffice:
-        offering_filters.append({"offerings.private-offices.enabled": True})
+        conditions.append({"offerings.private-offices.enabled": True})
     
-    if offering_filters:
-        query_filter["$and"] = offering_filters
+    amenity_list = split_values(amenities)
+    if amenity_list:
+        conditions.append({"amenities": {"$all": amenity_list}})
     
-    # Amenities filter (handle comma-separated string)
-    if amenities:
-        amenity_list = [a.strip() for a in amenities.split(',') if a.strip()]
-        if amenity_list:
-            query_filter["amenities"] = {"$in": amenity_list}
+    if conditions:
+        query_filter["$and"] = conditions
     
     # Build sort criteria
     use_aggregation = False
@@ -220,8 +180,7 @@ async def get_enhanced_listings(
     elif sort == "most_enquired":
         sort_criteria = [("enquiryCount", -1), ("viewCount", -1)]
     elif sort == "budget_low":
-        # Sort by lowest starting price in enabled offerings
-        # Use aggregation pipeline to compute minimum price from enabled offerings
+        # Sort by the cheapest monthly desk or office, computed in an aggregation pipeline
         use_aggregation = True
     else:
         sort_criteria = [("updatedAt", -1)]
@@ -230,38 +189,12 @@ async def get_enhanced_listings(
     skip = (page - 1) * pageSize
     
     if use_aggregation and sort == "budget_low":
-        # Use aggregation pipeline to compute min price and sort
         pipeline = [
             {"$match": query_filter},
-            {
-                "$addFields": {
-                    "minPrice": {
-                        "$min": {
-                            "$map": {
-                                "input": {
-                                    "$filter": {
-                                        "input": {"$objectToArray": "$offerings"},
-                                        "as": "offering",
-                                        "cond": {"$eq": ["$$offering.v.enabled", True]}
-                                    }
-                                },
-                                "as": "offering",
-                                "in": {
-                                    "$cond": {
-                                        "if": {"$ne": ["$$offering.v.startingPrice", None]},
-                                        "then": "$$offering.v.startingPrice",
-                                        "else": 999999999  # Very high number for listings without price
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            {"$sort": {"minPrice": 1, "updatedAt": -1}},
+            {"$addFields": {"monthlyPrice": lowest_monthly_price()}},
+            {"$sort": {"monthlyPrice": 1, "updatedAt": -1, "_id": 1}},
             {"$skip": skip},
-            {"$limit": pageSize},
-            {"$unset": "minPrice"}  # Remove computed field from output
+            {"$limit": pageSize}
         ]
         
         listings = await db.premium_listings.aggregate(pipeline).to_list(length=pageSize)
@@ -286,7 +219,7 @@ async def get_enhanced_listings(
     }
 
 
-@router.get("/listings/{slug:path}")
+@router.get("/listings/{slug:path}", response_model=PublicListing, response_model_exclude_unset=True)
 async def get_enhanced_listing_detail(slug: str, request: Request):
     """Get enhanced listing detail by slug with analytics tracking."""
     
@@ -443,7 +376,7 @@ async def get_search_suggestions(
     }
 
 
-@router.get("/featured")
+@router.get("/featured", response_model=PublicListingItems, response_model_exclude_unset=True)
 async def get_featured_listings(limit: int = Query(6, ge=1, le=20)):
     """Get featured listings for homepage."""
     db = get_database()
@@ -463,7 +396,7 @@ async def get_featured_listings(limit: int = Query(6, ge=1, le=20)):
     }
 
 
-@router.get("/listings/{slug:path}/related")
+@router.get("/listings/{slug:path}/related", response_model=PublicRelatedListings, response_model_exclude_unset=True)
 async def get_related_listings(slug: str, limit: int = Query(6, ge=1, le=12)):
     """Get related listings from same locality."""
     db = get_database()
