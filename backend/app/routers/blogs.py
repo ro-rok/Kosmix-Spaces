@@ -179,7 +179,9 @@ async def create_blog(
     raw_slug = blog_data.title.lower()
     for ch in " /\\?#&=+%":
         raw_slug = raw_slug.replace(ch, "-")
-    slug = f"/blog/{raw_slug[:100]}"
+    # Stray spaces around a title must not become leading or repeated hyphens
+    raw_slug = "-".join(part for part in raw_slug.split("-") if part)
+    slug = f"/blog/{raw_slug[:100].rstrip('-')}"
 
     # Resolve collision
     counter = 1
