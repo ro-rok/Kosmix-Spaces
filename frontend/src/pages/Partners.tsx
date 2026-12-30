@@ -219,7 +219,7 @@ export default function Partners() {
                 WhatsApp Us
               </a>
             </Button>
-            <Button variant="outline" size="lg" onClick={() => handleEmailClick("Partnership Enquiry")}>
+            <Button variant="outline" size="lg" className="h-auto min-h-11 max-w-full whitespace-normal break-all" onClick={() => handleEmailClick("Partnership Enquiry")}>
               <Mail className="h-5 w-5" />
               Email: {contactConfig.email}
             </Button>

@@ -44,7 +44,14 @@ export function SearchEmptyState({
   const whatsappLink = buildWhatsAppLink({
     messageType: 'search',
     city: isDefaultDelhiNCR ? undefined : (filters.city.length > 0 ? filters.city : undefined),
-    locality: filters.locality.length > 0 ? filters.locality : undefined,
+    // Filters hold locality IDs; the message is read by people
+    locality: filters.locality.length > 0
+      ? filters.locality.map((id) =>
+          id === 'other-locality'
+            ? 'another locality (not currently listed)'
+            : localitiesData?.localities.find((l) => l.id === id)?.name ?? id
+        )
+      : undefined,
     budgetBand: filters.budgetBand.length > 0 ? filters.budgetBand : undefined,
     teamSize: filters.teamSize,
     spaceType: filters.spaceType,

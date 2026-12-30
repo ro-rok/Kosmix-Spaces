@@ -59,12 +59,17 @@ export function SearchBar({
   const handleSelect = (localityId: string) => {
     const locality = localities.find((l) => l.id === localityId);
     if (locality) {
-      setQuery(locality.name);
       setShowDropdown(false);
       setFocusedIndex(-1);
       if (onLocalitySelect) {
+        // The locality filter is the search: a name left in the box would also be searched
+        // as text, and would still apply after the filter is removed
+        setQuery('');
+        syncedQuery.current = '';
+        onSearch?.('');
         onLocalitySelect(localityId);
       } else {
+        setQuery(locality.name);
         navigate(`/explore?locality=${localityId}`);
       }
     }
@@ -179,7 +184,7 @@ export function SearchBar({
         >
           <Search className="h-4 w-4" />
           <span className={variant === "hero" ? "ml-2" : "sr-only"}>
-            {variant === "hero" && "Search"}
+            Search
           </span>
         </Button>
       </div>

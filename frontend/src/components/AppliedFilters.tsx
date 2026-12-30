@@ -42,6 +42,7 @@ export function AppliedFilters({
 
   // Helper to get locality name by ID
   const getLocalityName = (id: string) => {
+    if (id === 'other-locality') return 'Other localities';
     const locality = localities.find(l => l.id === id);
     return locality?.name || id;
   };

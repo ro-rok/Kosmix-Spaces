@@ -1,7 +1,7 @@
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { TEST_BLOG_ENABLED, testBlog } from "@/lib/testBlog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -104,7 +104,7 @@ export default function BlogPost() {
   const navigate = useNavigate();
 
   // slugPath is whatever comes after /blog/ — e.g. "my-post-title"
-  const { data: blog, isLoading, isError } = useQuery<BlogData>({
+  const { data: blog, isLoading, error, refetch } = useQuery<BlogData>({
     queryKey: ["public-blog-post", slugPath],
     queryFn: () =>
       TEST_BLOG_ENABLED ? testBlog.getPost(slugPath ?? "") : api.blog.getPost(slugPath ?? ""),
@@ -120,9 +120,27 @@ export default function BlogPost() {
     );
   }
 
-  if (isError || !blog) {
+  // Only a missing article is a 404 (and noindex); any other failure can be retried
+  if (!blog && error && !(error instanceof ApiError && error.status === 404)) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-center px-4">
+        <h1 className="text-2xl font-bold">Unable to load this article</h1>
+        <p className="text-muted-foreground">Please check your connection and try again.</p>
+        <Button onClick={() => refetch()}>Try again</Button>
+        <Button asChild variant="outline">
+          <Link to="/blog"><ArrowLeft className="h-4 w-4 mr-2" />Back to Blog</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  if (!blog) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-center px-4">
+        <Helmet>
+          <title>Article not found | Kosmix Spaces</title>
+          <meta name="robots" content="noindex" />
+        </Helmet>
         <h1 className="text-4xl font-bold">404</h1>
         <p className="text-muted-foreground">This article could not be found.</p>
         <Button asChild variant="outline">
@@ -255,7 +273,8 @@ export default function BlogPost() {
                     {blog.associatedWorkspaces.map((ws) => (
                       <Link
                         key={ws.workspaceId}
-                        to={ws.slug || "/explore"}
+                        // Stored slugs look like /listing/…; the page for them is /spaces/…
+                        to={ws.slug ? `/spaces/${ws.slug.replace(/^\/?(listing\/)?/, "")}` : "/explore"}
                         className="flex items-start gap-3 group rounded-lg p-2 -mx-2 hover:bg-muted/50 transition-colors"
                       >
                         {ws.workspaceImages?.[0] ? (

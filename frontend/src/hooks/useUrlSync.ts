@@ -67,7 +67,8 @@ export function useUrlSync() {
     if (sort && sort !== 'recommended') params.set('sort', sort);
     if (page && page > 1) params.set('page', page.toString());
     
-    setSearchParams(params);
+    // Replace, or every filter change adds a history entry and Back cannot leave the page
+    setSearchParams(params, { replace: true });
   }, [setSearchParams]);
 
   // Get current values from URL

@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { getAmenityIcon } from "@/lib/amenity-icons";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -27,6 +27,7 @@ import { VisitRequestForm } from "@/components/VisitRequestForm";
 import { GoogleMap } from "@/components/GoogleMap";
 import { RelatedListings } from "@/components/RelatedListings";
 import { useListingDetail } from "@/hooks/useApi";
+import { ApiError } from "@/lib/api";
 import { buildWhatsAppLink, buildCallLink } from "@/lib/whatsapp";
 import { formatPrice } from "@/lib/price";
 import { offeringTypeLabels, OfferingType } from "@/types/models";
@@ -59,6 +60,7 @@ function GalleryTile({
   name,
   className = "",
   onClick,
+  onError,
   children,
 }: {
   photo: { url: string };
@@ -66,6 +68,7 @@ function GalleryTile({
   name: string;
   className?: string;
   onClick: () => void;
+  onError: (url: string) => void;
   children?: ReactNode;
 }) {
   return (
@@ -81,6 +84,7 @@ function GalleryTile({
       <img
         src={photo.url}
         alt={`${name} - Photo ${index + 1}`}
+        onError={() => onError(photo.url)}
         className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03]"
       />
       {children}
@@ -90,7 +94,9 @@ function GalleryTile({
 
 export default function PremiumSpaceDetail() {
   const { "*": slugPath } = useParams<{ "*": string }>();
-  const slug = slugPath || ""; // Use slug as-is without leading slash
+  // The sitemap and canonical tags use /spaces/listing/…, the site's own links /spaces/….
+  // The API knows the slug without "listing/".
+  const slug = (slugPath || "").replace(/^listing\//, "");
   const [currentImage, setCurrentImage] = useState(0);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [visitDialogOpen, setVisitDialogOpen] = useState(false);
@@ -100,12 +106,18 @@ export default function PremiumSpaceDetail() {
   const [isCarouselPaused, setIsCarouselPaused] = useState(false);
   const [enquirySubmitted, setEnquirySubmitted] = useState(false);
   const autoScrollRef = useRef<NodeJS.Timeout | null>(null);
+  // Button that opened the enquiry or visit dialog, so focus can return to it
+  const dialogOpener = useRef<HTMLElement | null>(null);
+  const restoreFocus = (event: Event) => {
+    event.preventDefault();
+    dialogOpener.current?.focus();
+  };
   
   // Refs for scroll-spy
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   const observerRef = useRef<IntersectionObserver | null>(null);
 
-  const { data: listing, isLoading, error } = useListingDetail(slug);
+  const { data: listing, isLoading, error, refetch } = useListingDetail(slug);
 
   // Check localStorage for enquiry status
   useEffect(() => {
@@ -159,15 +171,27 @@ export default function PremiumSpaceDetail() {
     };
   }, [listing]);
 
-  // Get all photos for the image carousel (hero photos + offering photos)
-  const allPhotos = listing ? [
+  // Photos that failed to load (deleted at source) are left out of the gallery
+  const [brokenPhotos, setBrokenPhotos] = useState<string[]>([]);
+  const markBroken = (url: string) => setBrokenPhotos((broken) => [...broken, url]);
+
+  // Get all photos for the image carousel (hero photos + offering photos).
+  // A cover photo is usually also an offering photo, so keep each URL once.
+  const candidatePhotos: { url: string }[] = listing ? [
     ...(listing.heroPhotos || []),
     ...Object.values(listing.offerings || {}).flatMap((offering: any) => offering.photos || [])
   ] : [];
+  const allPhotos = candidatePhotos.filter(
+    (photo, i) =>
+      !brokenPhotos.includes(photo.url) &&
+      candidatePhotos.findIndex((other) => other.url === photo.url) === i
+  );
 
   // Auto-scroll functionality for the photo dialog carousel
   useEffect(() => {
     if (!galleryOpen || allPhotos.length <= 1 || isCarouselPaused) return;
+    // Visitors who ask for less motion move between photos themselves
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const startAutoScroll = () => {
       autoScrollRef.current = setInterval(() => {
@@ -198,7 +222,23 @@ export default function PremiumSpaceDetail() {
     );
   }
 
-  if (error || !listing) {
+  // Only a listing that does not exist sends the visitor away. Any other failure can be
+  // retried, and a failed background refetch leaves the loaded page as it is.
+  if (!listing) {
+    if (error && !(error instanceof ApiError && error.status === 404)) {
+      return (
+        <div className="container py-16 text-center">
+          <h1 className="text-xl font-semibold text-foreground">Unable to load this workspace</h1>
+          <p className="mt-2 text-muted-foreground">Please check your connection and try again.</p>
+          <div className="mt-4 flex justify-center gap-3">
+            <Button onClick={() => refetch()}>Try again</Button>
+            <Button variant="outline" asChild>
+              <Link to="/explore">Browse all spaces</Link>
+            </Button>
+          </div>
+        </div>
+      );
+    }
     return <Navigate to="/explore" replace />;
   }
 
@@ -263,13 +303,37 @@ export default function PremiumSpaceDetail() {
   // Get enabled offerings from the listing data
   const enabledOfferings = Object.values(listing.offerings || {}).filter((offering: any) => offering.enabled);
 
+  // The record-level seatCapacityMax is a default (10) on every listing; offerings hold the real figures.
+  const recordedCapacity = Math.max(0, ...enabledOfferings.map((offering: any) => Number(offering.capacity?.max) || 0));
+
+  // "Starting from" is the cheapest monthly desk or office, as in the budget filter and sort.
+  // Without one, fall back to the first offering.
+  const priced = enabledOfferings as Array<{
+    type: string;
+    startingPrice?: number;
+    unit?: "month" | "hr" | "NA";
+    budgetBand?: string;
+  }>;
+  const headlineOffering =
+    priced
+      .filter(
+        (o) =>
+          ["private-offices", "dedicated-desks", "hot-desks"].includes(o.type) &&
+          o.unit === "month" &&
+          o.startingPrice > 0
+      )
+      .sort((a, b) => a.startingPrice! - b.startingPrice!)[0] ?? priced[0];
+
+  // The API sends "NONE" when there is no parking
+  const hasParking = !!listing.parking && String(listing.parking) !== "NONE";
+
   // Tag pills for the title block
   const tagPills = Array.from(
     new Set([
       ...(listing.dealTags || []),
       ...enabledOfferings.map((offering: any) => offering.title).filter(Boolean),
       ...(listing.nearMetro ? ["Near Metro"] : []),
-      ...(listing.parking ? ["Parking Available"] : []),
+      ...(hasParking ? ["Parking Available"] : []),
     ])
   ).slice(0, 6);
 
@@ -323,10 +387,10 @@ export default function PremiumSpaceDetail() {
       "name": offering.title,
       "description": offering.description,
       "price": offering.startingPrice,
-      "priceCurrency": "INR",
-      "availability": "https://schema.org/InStock"
+      "priceCurrency": "INR"
+      // No availability: nothing in the record says whether a space is free.
     })) : undefined,
-    "maximumAttendeeCapacity": listing.seatCapacityMax || undefined
+    "maximumAttendeeCapacity": recordedCapacity || undefined
   };
 
   // Clean structured data to remove undefined/null values
@@ -371,7 +435,7 @@ export default function PremiumSpaceDetail() {
 
       <div className="container py-6 md:py-8">
         {/* Desktop 2-column layout: 68% content, 32% sticky enquiry card */}
-        <div className="grid gap-8 lg:grid-cols-[1fr_400px]">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
           {/* Main Content - 68% */}
           <div className="space-y-8">
             {/* Photo Gallery — editorial grid */}
@@ -382,6 +446,7 @@ export default function PremiumSpaceDetail() {
             ) : allPhotos.length === 1 ? (
               <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-muted md:rounded-2xl">
                 <GalleryTile
+                  onError={markBroken}
                   photo={allPhotos[0]}
                   index={0}
                   name={listing.displayName}
@@ -400,6 +465,7 @@ export default function PremiumSpaceDetail() {
             ) : allPhotos.length === 2 ? (
               <div className="grid h-[300px] grid-cols-2 gap-2.5 overflow-hidden md:h-[420px]">
                 <GalleryTile
+                  onError={markBroken}
                   photo={allPhotos[0]}
                   index={0}
                   name={listing.displayName}
@@ -415,6 +481,7 @@ export default function PremiumSpaceDetail() {
                   )}
                 </GalleryTile>
                 <GalleryTile
+                  onError={markBroken}
                   photo={allPhotos[1]}
                   index={1}
                   name={listing.displayName}
@@ -424,6 +491,7 @@ export default function PremiumSpaceDetail() {
             ) : allPhotos.length === 3 ? (
               <div className="grid h-[320px] grid-cols-2 gap-2.5 overflow-hidden md:h-[440px]">
                 <GalleryTile
+                  onError={markBroken}
                   photo={allPhotos[0]}
                   index={0}
                   name={listing.displayName}
@@ -440,12 +508,14 @@ export default function PremiumSpaceDetail() {
                 </GalleryTile>
                 <div className="grid h-full min-h-0 grid-rows-2 gap-2.5">
                   <GalleryTile
+                    onError={markBroken}
                     photo={allPhotos[1]}
                     index={1}
                     name={listing.displayName}
                     onClick={() => { setCurrentImage(1); setGalleryOpen(true); }}
                   />
                   <GalleryTile
+                    onError={markBroken}
                     photo={allPhotos[2]}
                     index={2}
                     name={listing.displayName}
@@ -457,6 +527,7 @@ export default function PremiumSpaceDetail() {
               <div className="grid h-[320px] grid-cols-2 gap-2.5 overflow-hidden md:h-[440px]">
                 {/* Primary — large left tile */}
                 <GalleryTile
+                  onError={markBroken}
                   photo={allPhotos[0]}
                   index={0}
                   name={listing.displayName}
@@ -474,6 +545,7 @@ export default function PremiumSpaceDetail() {
                 {/* Right column — top full-width, bottom two tiles */}
                 <div className="grid h-full min-h-0 grid-cols-2 grid-rows-2 gap-2.5">
                   <GalleryTile
+                    onError={markBroken}
                     photo={allPhotos[1]}
                     index={1}
                     name={listing.displayName}
@@ -481,12 +553,14 @@ export default function PremiumSpaceDetail() {
                     onClick={() => { setCurrentImage(1); setGalleryOpen(true); }}
                   />
                   <GalleryTile
+                    onError={markBroken}
                     photo={allPhotos[2]}
                     index={2}
                     name={listing.displayName}
                     onClick={() => { setCurrentImage(2); setGalleryOpen(true); }}
                   />
                   <GalleryTile
+                    onError={markBroken}
                     photo={allPhotos[3]}
                     index={3}
                     name={listing.displayName}
@@ -536,12 +610,26 @@ export default function PremiumSpaceDetail() {
                   </div>
                 ))}
               </div>
+
+              {/* The card with this button is desktop only, and the phone action bar is full */}
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full sm:w-auto lg:hidden"
+                onClick={(e) => {
+                  dialogOpener.current = e.currentTarget;
+                  setVisitDialogOpen(true);
+                }}
+              >
+                <Calendar className="h-5 w-5" />
+                Schedule a Visit
+              </Button>
             </div>
 
-            {/* Hotel Features — horizontal strip */}
+            {/* Workspace Features — horizontal strip */}
             {listing.amenities.length > 0 && (
               <div className="space-y-3 border-y border-border/60 py-5">
-                <h2 className="text-sm font-semibold text-foreground">Hotel Features</h2>
+                <h2 className="text-sm font-semibold text-foreground">Workspace Features</h2>
                 <div className="flex flex-wrap gap-x-7 gap-y-3">
                   {listing.amenities.slice(0, 6).map((amenity) => {
                     const IconComponent = getAmenityIcon(amenity);
@@ -635,7 +723,7 @@ export default function PremiumSpaceDetail() {
                       <div>
                         <p className="text-sm text-muted-foreground">Location</p>
                         <p className="font-semibold text-foreground">
-                          {listing.nearMetro ? "Near Metro" : "City Center"}
+                          {listing.nearMetro ? "Near Metro" : listing.locality}
                         </p>
                       </div>
                     </div>
@@ -684,6 +772,8 @@ export default function PremiumSpaceDetail() {
                               expandedOffering === offering.type ? null : offering.type
                             )}
                             className="ml-4"
+                            aria-label={`${expandedOffering === offering.type ? "Hide" : "Show"} ${offering.title} details`}
+                            aria-expanded={expandedOffering === offering.type}
                           >
                             {expandedOffering === offering.type ? (
                               <ChevronUp className="h-4 w-4" />
@@ -710,15 +800,16 @@ export default function PremiumSpaceDetail() {
                             </div>
 
                             {/* Photo Gallery */}
-                            {offering.photos.length > 0 && (
+                            {offering.photos.some((photo) => !brokenPhotos.includes(photo.url)) && (
                               <div>
                                 <h4 className="font-medium text-foreground mb-2">Gallery</h4>
                                 <div className="grid gap-2 sm:grid-cols-3">
-                                  {offering.photos.map((photo, index) => (
-                                    <div key={index} className="aspect-[4/3] overflow-hidden rounded-lg">
+                                  {offering.photos.filter((photo) => !brokenPhotos.includes(photo.url)).map((photo, index) => (
+                                    <div key={photo.url} className="aspect-[4/3] overflow-hidden rounded-lg">
                                       <img
                                         src={photo.url}
                                         alt={`${offering.title} - Photo ${index + 1}`}
+                                        onError={() => markBroken(photo.url)}
                                         className="h-full w-full object-cover hover:scale-105 transition-transform duration-200"
                                       />
                                     </div>
@@ -790,7 +881,7 @@ export default function PremiumSpaceDetail() {
                           )}
                         </div>
                       )}
-                      {listing.parking && (
+                      {hasParking && (
                         <div className="flex items-center gap-2">
                           <Badge variant="secondary" className="bg-muted">
                             Parking Available
@@ -865,10 +956,10 @@ export default function PremiumSpaceDetail() {
                     <div>
                       <p className="text-sm text-muted-foreground">Starting from</p>
                       <p className="font-display text-2xl font-bold text-primary">
-                        {enabledOfferings.length > 0 ? formatPrice({
-                          startingPrice: (enabledOfferings[0] as any)?.startingPrice,
-                          unit: (enabledOfferings[0] as any)?.unit,
-                          budgetBand: (enabledOfferings[0] as any)?.budgetBand,
+                        {headlineOffering ? formatPrice({
+                          startingPrice: headlineOffering.startingPrice,
+                          unit: headlineOffering.unit,
+                          budgetBand: headlineOffering.budgetBand,
                         }) : "Contact for pricing"}
                       </p>
                       <p className="text-sm text-muted-foreground mt-1">
@@ -902,32 +993,26 @@ export default function PremiumSpaceDetail() {
                         variant="default" 
                         size="lg" 
                         className="w-full"
-                        onClick={() => {
-                          handleEnquirySubmit();
+                        onClick={(e) => {
+                          dialogOpener.current = e.currentTarget;
                           setEnquiryDialogOpen(true);
                         }}
                       >
                         Enquire Now
                       </Button>
                       
-                      <Dialog open={visitDialogOpen} onOpenChange={setVisitDialogOpen}>
-                        <DialogTrigger asChild>
-                          <Button variant="outline" size="lg" className="w-full">
-                            <Calendar className="h-5 w-5" />
-                            Schedule a Visit
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-                          <DialogHeader>
-                            <DialogTitle className="font-display">Schedule a Visit</DialogTitle>
-                          </DialogHeader>
-                          <VisitRequestForm
-                            listingSlug={listing.slug}
-                            listingName={listing.displayName}
-                            locality={listing.locality}
-                          />
-                        </DialogContent>
-                      </Dialog>
+                      <Button
+                        variant="outline"
+                        size="lg"
+                        className="w-full"
+                        onClick={(e) => {
+                          dialogOpener.current = e.currentTarget;
+                          setVisitDialogOpen(true);
+                        }}
+                      >
+                        <Calendar className="h-5 w-5" />
+                        Schedule a Visit
+                      </Button>
                     </div>
                   </div>
                 </CardContent>
@@ -953,21 +1038,6 @@ export default function PremiumSpaceDetail() {
                   </div>
                 </CardContent>
               </Card>
-
-              {/* Enquiry Dialog for Desktop */}
-              <Dialog open={enquiryDialogOpen} onOpenChange={setEnquiryDialogOpen}>
-                <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle className="font-display">Send Enquiry</DialogTitle>
-                  </DialogHeader>
-                  <EnquiryForm
-                    listingSlug={listing.slug}
-                    listingName={listing.displayName}
-                    locality={listing.localityId}
-                    source="listing-detail"
-                  />
-                </DialogContent>
-              </Dialog>
             </div>
           </div>
         </div>
@@ -983,7 +1053,7 @@ export default function PremiumSpaceDetail() {
       {/* Mobile Sticky CTA Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-md p-3 lg:hidden">
         <div className="flex gap-2">
-          <Button variant="whatsapp" size="lg" className="flex-1" asChild>
+          <Button variant="whatsapp" size="lg" className="min-w-0 flex-1 px-3" asChild>
             <a 
               href={whatsappLink} 
               target="_blank" 
@@ -994,7 +1064,7 @@ export default function PremiumSpaceDetail() {
               WhatsApp
             </a>
           </Button>
-          <Button variant="call" size="lg" className="flex-1" asChild>
+          <Button variant="call" size="lg" className="min-w-0 flex-1 px-3" asChild>
             <a href={buildCallLink()} onClick={handleCallClick}>
               <Phone className="h-5 w-5" />
               Call
@@ -1003,9 +1073,9 @@ export default function PremiumSpaceDetail() {
           <Button 
             variant="default" 
             size="lg" 
-            className="flex-1"
-            onClick={() => {
-              handleEnquirySubmit();
+            className="min-w-0 flex-1 px-3"
+            onClick={(e) => {
+              dialogOpener.current = e.currentTarget;
               setEnquiryDialogOpen(true);
             }}
           >
@@ -1016,27 +1086,28 @@ export default function PremiumSpaceDetail() {
 
       {/* Enquiry Dialog */}
       <Dialog open={enquiryDialogOpen} onOpenChange={setEnquiryDialogOpen}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto" onCloseAutoFocus={restoreFocus}>
           <DialogHeader>
             <DialogTitle className="font-display">Send Enquiry</DialogTitle>
           </DialogHeader>
           <EnquiryForm
             listingSlug={listing.slug}
             listingName={listing.displayName}
-            locality={listing.localityId}
+            locality={listing.locality}
             source="listing-detail"
+            onSubmitted={handleEnquirySubmit}
           />
         </DialogContent>
       </Dialog>
 
       {/* Visit Dialog */}
       <Dialog open={visitDialogOpen} onOpenChange={setVisitDialogOpen}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto" onCloseAutoFocus={restoreFocus}>
           <DialogHeader>
             <DialogTitle className="font-display">Schedule a Visit</DialogTitle>
           </DialogHeader>
           <VisitRequestForm
-            listingSlug={listing.slug}
+            listingId={listing.listingId}
             listingName={listing.displayName}
             locality={listing.locality}
           />
@@ -1045,7 +1116,17 @@ export default function PremiumSpaceDetail() {
 
       {/* Photo Gallery Dialog */}
       <Dialog open={galleryOpen} onOpenChange={setGalleryOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent
+          className="max-w-4xl max-h-[90vh] overflow-y-auto"
+          onKeyDown={(e) => {
+            if (allPhotos.length < 2) return;
+            if (e.key === "ArrowLeft") prevImage();
+            if (e.key === "ArrowRight") nextImage();
+          }}
+          // No DialogTrigger here, so remember which photo opened the gallery
+          onOpenAutoFocus={() => { dialogOpener.current = document.activeElement as HTMLElement; }}
+          onCloseAutoFocus={restoreFocus}
+        >
           <DialogHeader>
             <DialogTitle className="font-display">Photos</DialogTitle>
           </DialogHeader>
@@ -1053,6 +1134,7 @@ export default function PremiumSpaceDetail() {
             <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-muted">
               <img
                 src={allPhotos[safeCurrentImage]?.url}
+                onError={() => markBroken(allPhotos[safeCurrentImage].url)}
                 alt={`${listing.displayName} - Photo ${safeCurrentImage + 1}`}
                 className="h-full w-full object-cover"
               />
@@ -1060,14 +1142,14 @@ export default function PremiumSpaceDetail() {
                 <>
                   <button
                     onClick={prevImage}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md transition-colors hover:bg-white"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow-md transition-colors hover:bg-white"
                     aria-label="Previous photo"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
                   <button
                     onClick={nextImage}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md transition-colors hover:bg-white"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow-md transition-colors hover:bg-white"
                     aria-label="Next photo"
                   >
                     <ChevronRight className="h-5 w-5" />

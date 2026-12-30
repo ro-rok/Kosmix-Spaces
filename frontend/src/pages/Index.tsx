@@ -121,7 +121,7 @@ const testimonials = [
       <CinematicHero />
 
         {/* Original search hero — shown after the cinematic entrance */}
-      <section className="relative flex min-h-screen items-center overflow-hidden pt-16 supports-[height:100svh]:min-h-[100svh]">
+      <section className="relative flex min-h-screen items-center overflow-hidden pt-24 md:pt-16 supports-[height:100svh]:min-h-[100svh]">
         <div className="absolute inset-0 z-0">
           <div className="ambient-move absolute inset-0">
             <img
@@ -152,14 +152,14 @@ const testimonials = [
                 <div className="grid gap-4 md:grid-cols-4">
                   {/* City */}
                   <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-1 block text-left">
+                    <label htmlFor="home-city" className="text-xs font-medium text-muted-foreground mb-1 block text-left">
                       City
                     </label>
                     <Select value={selectedCity} onValueChange={(value) => {
                       setSelectedCity(value);
                       setSelectedLocality(""); // Clear locality when city changes
                     }}>
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger id="home-city" className="w-full">
                         <SelectValue placeholder="Select city" />
                       </SelectTrigger>
                       <SelectContent>
@@ -174,7 +174,7 @@ const testimonials = [
 
                   {/* Locality - Only show if city is selected */}
                   <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-1 block text-left">
+                    <label htmlFor="home-locality" className="text-xs font-medium text-muted-foreground mb-1 block text-left">
                       Locality
                     </label>
                     <Select 
@@ -182,7 +182,7 @@ const testimonials = [
                       onValueChange={setSelectedLocality}
                       disabled={!selectedCity}
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger id="home-locality" className="w-full">
                         <SelectValue placeholder={selectedCity ? `Select area in ${selectedCity}` : "Select city first"} />
                       </SelectTrigger>
                       <SelectContent>
@@ -205,11 +205,11 @@ const testimonials = [
 
                   {/* Team Size */}
                   <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-1 block text-left">
+                    <label htmlFor="home-team-size" className="text-xs font-medium text-muted-foreground mb-1 block text-left">
                       Team Size
                     </label>
                     <Select value={selectedTeamSize} onValueChange={setSelectedTeamSize}>
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger id="home-team-size" className="w-full">
                         <SelectValue placeholder="How many people?" />
                       </SelectTrigger>
                       <SelectContent>
@@ -222,11 +222,11 @@ const testimonials = [
 
                   {/* Budget */}
                   <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-1 block text-left">
+                    <label htmlFor="home-budget" className="text-xs font-medium text-muted-foreground mb-1 block text-left">
                       Budget / seat
                     </label>
                     <Select value={selectedBudget} onValueChange={setSelectedBudget}>
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger id="home-budget" className="w-full">
                         <SelectValue placeholder="Budget range" />
                       </SelectTrigger>
                       <SelectContent>
@@ -341,7 +341,7 @@ const testimonials = [
               duration: 0.7,
               ease: "power2.out",
             }}
-            className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
           >
             {featuredListings.map((listing) => (
               <ListingCard 

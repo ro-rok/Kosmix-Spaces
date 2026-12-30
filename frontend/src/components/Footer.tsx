@@ -78,7 +78,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/explore?type=private-cabin" className="text-sm text-muted-foreground hover:text-primary">
+                <Link to="/explore?privateOffice=true" className="text-sm text-muted-foreground hover:text-primary">
                   Private Cabins
                 </Link>
               </li>

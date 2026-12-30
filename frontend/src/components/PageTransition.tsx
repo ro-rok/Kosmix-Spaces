@@ -31,11 +31,19 @@ export function PageTransition({ children, className }: PageTransitionProps) {
   const getTransitionVariants = () => {
     const baseTransition = config.transitions.pageTransition;
     
+    // Every entrance must end here. Pages such as Explore replace the URL while the
+    // entrance is still running, which swaps in another set of variants; a value the new
+    // "animate" leaves out stays half way, shifting the page and, through the leftover
+    // transform, unpinning its fixed bottom bar.
+    // The admin and partner portals keep their original transition.
+    const isPortal = /^\/(admin|partner)(\/|$)/.test(location.pathname);
+    const settled = isPortal ? {} : { x: 0, y: 0, scale: 1 };
+
     // If reduced motion is enabled, use minimal transitions
     if (isReducedMotion) {
       return {
         initial: { opacity: 0 },
-        animate: { opacity: 1 },
+        animate: { opacity: 1, ...settled },
         exit: { opacity: 0 },
         transition: { duration: 0.1, ease: 'linear' },
       };
@@ -46,7 +54,7 @@ export function PageTransition({ children, className }: PageTransitionProps) {
       case 'POP': // Browser back/forward
         return {
           initial: { opacity: 0, x: -20 },
-          animate: { opacity: 1, x: 0 },
+          animate: { opacity: 1, x: 0, ...settled },
           exit: { opacity: 0, x: 20 },
           transition: baseTransition.transition,
         };
@@ -54,7 +62,7 @@ export function PageTransition({ children, className }: PageTransitionProps) {
       case 'PUSH': // Forward navigation
         return {
           initial: { opacity: 0, y: 20 },
-          animate: { opacity: 1, y: 0 },
+          animate: { opacity: 1, y: 0, ...settled },
           exit: { opacity: 0, y: -20 },
           transition: baseTransition.transition,
         };
@@ -62,7 +70,7 @@ export function PageTransition({ children, className }: PageTransitionProps) {
       case 'REPLACE': // Replace navigation
         return {
           initial: { opacity: 0, scale: 0.98 },
-          animate: { opacity: 1, scale: 1 },
+          animate: { opacity: 1, scale: 1, ...settled },
           exit: { opacity: 0, scale: 1.02 },
           transition: baseTransition.transition,
         };

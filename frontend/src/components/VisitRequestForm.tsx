@@ -5,18 +5,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { badgeVariants } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useCreateSiteVisit } from "@/hooks/useApi";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 import { transparencyLines } from "@/config/contact";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { AnimatedForm } from "@/components/AnimatedForm";
 import { AnimatedButton } from "@/components/AnimatedButton";
 import { AnimatedCard } from "@/components/AnimatedCard";
 import { ScrollTriggerAnimation } from "@/components/ScrollTriggerAnimation";
 
 interface VisitRequestFormProps {
-  listingSlug?: string;
+  listingId: string;
   listingName?: string;
   locality?: string;
 }
@@ -50,7 +52,7 @@ const initialFormData: FormData = {
   preferredSlots: [],
 };
 
-export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRequestFormProps) {
+export function VisitRequestForm({ listingId, listingName, locality }: VisitRequestFormProps) {
   const [formData, setFormData] = useState<FormData>(initialFormData);
   const [submitted, setSubmitted] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>("");
@@ -68,7 +70,7 @@ export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRe
     }
     if (!formData.phone.trim()) {
       newErrors.phone = "Phone number is required";
-    } else if (!/^[6-9]\d{9}$/.test(formData.phone.replace(/\D/g, ""))) {
+    } else if (!/^[6-9]\d{9}$/.test(formData.phone.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, ""))) {
       newErrors.phone = "Enter a valid 10-digit mobile number";
     }
     if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
@@ -85,15 +87,19 @@ export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRe
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      focusFirstError(e.currentTarget as HTMLFormElement);
+      return;
+    }
 
     try {
       const visitData = {
         name: formData.name,
         phone: formData.phone,
         email: formData.email || undefined,
-        listingIds: [listingSlug!], // Using slug as ID for now
-        preferredSlots: formData.preferredSlots,
+        listingIds: [listingId],
+        // The API names the slot time "timeWindow"
+        preferredSlots: formData.preferredSlots.map(({ date, timeSlot }) => ({ date, timeWindow: timeSlot })),
         visitorCount: formData.visitorCount,
       };
 
@@ -143,7 +149,10 @@ export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRe
       const date = new Date();
       date.setDate(date.getDate() + i);
       days.push({
-        value: date.toISOString().split('T')[0],
+        // Local calendar date: toISOString() is UTC, a day behind before 05:30 in India
+        value: [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+          .map((part) => String(part).padStart(2, '0'))
+          .join('-'),
         label: date.toLocaleDateString('en-IN', { 
           weekday: 'short', 
           month: 'short', 
@@ -208,9 +217,11 @@ export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRe
               value={formData.name}
               onChange={(e) => updateField("name", e.target.value)}
               placeholder="Your name"
+              aria-invalid={!!errors.name}
+              aria-describedby={errors.name ? "name-error" : undefined}
               className={errors.name ? "border-destructive" : ""}
             />
-            {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
+            {errors.name && <p id="name-error" className="text-xs text-destructive">{errors.name}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="phone">Phone *</Label>
@@ -220,9 +231,11 @@ export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRe
               value={formData.phone}
               onChange={(e) => updateField("phone", e.target.value)}
               placeholder="10-digit mobile number"
+              aria-invalid={!!errors.phone}
+              aria-describedby={errors.phone ? "phone-error" : undefined}
               className={errors.phone ? "border-destructive" : ""}
             />
-            {errors.phone && <p className="text-xs text-destructive">{errors.phone}</p>}
+            {errors.phone && <p id="phone-error" className="text-xs text-destructive">{errors.phone}</p>}
           </div>
         </div>
 
@@ -235,9 +248,11 @@ export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRe
               value={formData.email}
               onChange={(e) => updateField("email", e.target.value)}
               placeholder="your@email.com"
+              aria-invalid={!!errors.email}
+              aria-describedby={errors.email ? "email-error" : undefined}
               className={errors.email ? "border-destructive" : ""}
             />
-            {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
+            {errors.email && <p id="email-error" className="text-xs text-destructive">{errors.email}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="visitorCount">Number of Visitors</Label>
@@ -245,7 +260,7 @@ export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRe
               value={formData.visitorCount.toString()} 
               onValueChange={(v) => updateField("visitorCount", parseInt(v))}
             >
-              <SelectTrigger>
+              <SelectTrigger id="visitorCount">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -275,19 +290,24 @@ export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRe
             <Label className="text-sm font-medium">Selected Slots:</Label>
             <div className="flex flex-wrap gap-2">
               {formData.preferredSlots.map((slot, index) => (
-                <Badge
+                <button
+                  type="button"
                   key={index}
-                  variant="secondary"
-                  className="cursor-pointer hover:bg-destructive hover:text-destructive-foreground"
+                  className={cn(
+                    badgeVariants({ variant: "secondary" }),
+                    "hover:bg-destructive hover:text-destructive-foreground"
+                  )}
                   onClick={() => removeTimeSlot(index)}
+                  title="Remove this time slot"
                 >
                   {new Date(slot.date).toLocaleDateString('en-IN', { 
                     weekday: 'short', 
                     month: 'short', 
                     day: 'numeric' 
                   })} - {slot.timeSlot}
-                  <span className="ml-1">×</span>
-                </Badge>
+                  <span className="ml-1" aria-hidden="true">×</span>
+                  <span className="sr-only">, remove</span>
+                </button>
               ))}
             </div>
           </div>
@@ -296,9 +316,9 @@ export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRe
         {/* Date and Time Selection */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label>Select Date</Label>
+            <Label htmlFor="visit-date">Select Date</Label>
             <Select value={selectedDate} onValueChange={setSelectedDate}>
-              <SelectTrigger>
+              <SelectTrigger id="visit-date">
                 <SelectValue placeholder="Choose a date" />
               </SelectTrigger>
               <SelectContent>
@@ -311,9 +331,9 @@ export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRe
             </Select>
           </div>
           <div className="space-y-2">
-            <Label>Select Time</Label>
+            <Label htmlFor="visit-time">Select Time</Label>
             <Select value={selectedTime} onValueChange={setSelectedTime}>
-              <SelectTrigger>
+              <SelectTrigger id="visit-time">
                 <SelectValue placeholder="Choose time" />
               </SelectTrigger>
               <SelectContent>
@@ -377,7 +397,9 @@ export function VisitRequestForm({ listingSlug, listingName, locality }: VisitRe
         </div>
 
         {errors.preferredSlots && (
-          <p className="text-xs text-destructive">{errors.preferredSlots}</p>
+          <p data-form-error tabIndex={-1} role="alert" className="text-xs text-destructive">
+            {errors.preferredSlots}
+          </p>
         )}
       </div>
 

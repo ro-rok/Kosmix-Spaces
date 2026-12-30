@@ -22,6 +22,16 @@ export function Header() {
   const isHome = location.pathname === "/";
   const [overCinematic, setOverCinematic] = useState(isHome);
 
+  // Back, Forward and the logo also leave the page: do not leave the menu covering the next one
+  useEffect(() => setMobileMenuOpen(false), [location.key]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const closeOnEscape = (e: KeyboardEvent) => e.key === "Escape" && setMobileMenuOpen(false);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMenuOpen]);
+
   useEffect(() => {
     if (!isHome) {
       setOverCinematic(false);
@@ -68,13 +78,11 @@ export function Header() {
           : "sticky top-3 mx-auto w-[calc(100%-24px)] max-w-[1440px] rounded-2xl border border-border/60 bg-card/90 shadow-md backdrop-blur-md"
       )}
     >
-      <div className="container flex h-14 items-center justify-between">
+      {/* The site container stops at 1024px below 1400px wide, too narrow for the full navigation */}
+      <div className="container flex h-14 items-center justify-between lg:max-w-none">
         <Link to="/" className="flex items-center gap-2.5">
-          <Logo
-            size="medium"
-            showFallbackText
-            className={cinematicNav ? "brightness-0 invert" : undefined}
-          />
+          {/* No colour filter here: the logo file is opaque, so inverting it paints a white square */}
+          <Logo size="medium" showFallbackText />
           <span
             className={cn(
               "font-display text-lg font-bold tracking-tight",
@@ -85,7 +93,7 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-7 lg:flex">
+        <nav className="hidden items-center gap-4 whitespace-nowrap lg:flex xl:gap-7">
           {navLinks.map((link) => (
             <Link
               key={link.href}
@@ -113,13 +121,13 @@ export function Header() {
           >
             <a href={buildWhatsAppLink()} target="_blank" rel="noopener noreferrer">
               <MessageCircle className="h-4 w-4" />
-              <span className="hidden md:inline">WhatsApp</span>
+              <span className="sr-only md:not-sr-only lg:sr-only xl:not-sr-only">WhatsApp</span>
             </a>
           </Button>
           <Button variant="call" size="sm" className="hidden sm:inline-flex" asChild>
             <a href={buildCallLink()}>
               <Phone className="h-4 w-4" />
-              <span className="hidden md:inline">Call</span>
+              <span className="sr-only md:not-sr-only lg:sr-only xl:not-sr-only">Call</span>
             </a>
           </Button>
           <Button
@@ -137,6 +145,8 @@ export function Header() {
             size="icon"
             className={cn("lg:hidden", cinematicNav && "text-white hover:bg-white/10 hover:text-white")}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
@@ -144,7 +154,11 @@ export function Header() {
       </div>
 
       {mobileMenuOpen && (
-        <div className="border-t border-border/60 bg-card rounded-b-2xl lg:hidden">
+        // Scrolls by itself: on a landscape phone the menu is taller than the screen
+        <div
+          data-lenis-prevent
+          className="max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain border-t border-border/60 bg-card rounded-b-2xl lg:hidden"
+        >
           <nav className="container flex flex-col gap-1 py-4">
             {navLinks.map((link) => (
               <Link

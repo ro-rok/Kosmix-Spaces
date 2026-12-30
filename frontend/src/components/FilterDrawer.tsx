@@ -77,7 +77,7 @@ export function FilterDrawer({ filters, onChange, onClear }: FilterDrawerProps) 
       <SheetTrigger asChild>
         <Button variant="outline" size="sm" className="gap-2 btn-premium">
           <Filter className="h-4 w-4" />
-          <span className="hidden sm:inline text-sm">Filters</span>
+          <span className="sr-only sm:not-sr-only sm:text-sm">Filters</span>
           {activeCount > 0 && (
             <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground animate-scale-in">
               {activeCount}

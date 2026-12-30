@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -43,11 +43,16 @@ function blogPath(slug: string) {
 export default function Blog() {
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
-  const [activeCategory, setActiveCategory] = useState("");
+  // Category and tag live in the URL: blog posts link to /blog?category=… and /blog?tag=…
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeCategory = searchParams.get("category") || "";
+  const activeTag = searchParams.get("tag") || "";
+  const setActiveCategory = (category: string) =>
+    setSearchParams(category ? { category } : {}, { replace: true });
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["public-blogs", { page, search, activeCategory }],
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["public-blogs", { page, search, activeCategory, activeTag }],
     queryFn: () =>
       TEST_BLOG_ENABLED
         ? testBlog.getBlogs({ page, limit: 9 })
@@ -56,6 +61,7 @@ export default function Blog() {
             limit: 9,
             search: search || undefined,
             category: activeCategory || undefined,
+            tag: activeTag || undefined,
           }),
     staleTime: 60_000,
   });
@@ -70,7 +76,9 @@ export default function Blog() {
   const totalPages = data?.totalPages ?? 1;
 
   const featured = blogs.find((b) => b.isFeatured);
-  const rest = blogs.filter((b) => !b.isFeatured || b !== featured);
+  // The featured post has its own banner only on the unfiltered first page; elsewhere it stays in the grid
+  const showFeatured = !!featured && page === 1 && !search && !activeCategory && !activeTag;
+  const rest = showFeatured ? blogs.filter((b) => b !== featured) : blogs;
 
   return (
     <>
@@ -80,6 +88,9 @@ export default function Blog() {
           name="description"
           content="Discover workspace guides, coworking trends, and startup insights from Kosmix Spaces. Find the perfect workspace in Delhi."
         />
+        <meta property="og:title" content="Blog – Kosmix Spaces | Workspace Insights & Coworking Guides" />
+        <meta property="og:description" content="Discover workspace guides, coworking trends, and startup insights from Kosmix Spaces. Find the perfect workspace in Delhi." />
+        <meta property="og:type" content="website" />
       </Helmet>
 
       <div className="min-h-screen bg-background">
@@ -121,7 +132,7 @@ export default function Blog() {
                 onClick={() => { setActiveCategory(""); setPage(1); }}
                 className={cn(
                   "rounded-full px-4 py-1.5 text-sm font-medium border transition-colors",
-                  !activeCategory
+                  !activeCategory && !activeTag
                     ? "bg-primary text-primary-foreground border-primary"
                     : "border-border text-muted-foreground hover:border-primary hover:text-primary"
                 )}
@@ -139,7 +150,7 @@ export default function Blog() {
                       : "border-border text-muted-foreground hover:border-primary hover:text-primary"
                   )}
                 >
-                  {c.name} <span className="opacity-60">({c.count})</span>
+                  {c.name} <span>({c.count})</span>
                 </button>
               ))}
             </div>
@@ -149,10 +160,17 @@ export default function Blog() {
             <div className="flex justify-center py-24">
               <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary" />
             </div>
+          ) : isError && !data ? (
+            <div className="text-center py-24 text-muted-foreground">
+              <p className="text-lg">Articles could not be loaded.</p>
+              <Button variant="outline" className="mt-3" onClick={() => refetch()}>
+                Try again
+              </Button>
+            </div>
           ) : blogs.length === 0 ? (
             <div className="text-center py-24 text-muted-foreground">
               <p className="text-lg">No posts found.</p>
-              {(search || activeCategory) && (
+              {(search || activeCategory || activeTag) && (
                 <Button variant="ghost" className="mt-3" onClick={() => { setSearch(""); setSearchInput(""); setActiveCategory(""); }}>
                   Clear filters
                 </Button>
@@ -161,7 +179,7 @@ export default function Blog() {
           ) : (
             <>
               {/* Featured post */}
-              {featured && page === 1 && !search && !activeCategory && (
+              {featured && showFeatured && (
                 <Link to={blogPath(featured.slug)} className="group block">
                   <div className="grid md:grid-cols-2 gap-6 rounded-2xl border border-border overflow-hidden hover:border-primary/50 transition-colors">
                     {featured.featuredImage ? (

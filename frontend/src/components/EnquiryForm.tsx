@@ -12,15 +12,19 @@ import { useQueryClient } from "@tanstack/react-query";
 import { budgetBandLabels, workspaceTypeLabels, teamSizeBands } from "@/types/models";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 import { transparencyLines } from "@/config/contact";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { AnimatedInput, AnimatedTextarea, AnimatedFormField, AnimatedForm } from "@/components/AnimatedForm";
 import { AnimatedButton } from "@/components/AnimatedButton";
 import { ScrollTriggerAnimation } from "@/components/ScrollTriggerAnimation";
+import { LocationPrivacyNotice } from "@/components/LocationPrivacyNotice";
 
 interface EnquiryFormProps {
   listingSlug?: string;
   listingName?: string;
   locality?: string;
   source?: string;
+  /** Called once the server has accepted the enquiry */
+  onSubmitted?: () => void;
 }
 
 interface FormData {
@@ -67,7 +71,7 @@ const moveInOptions = [
   { value: "exploring", label: "Just exploring" },
 ];
 
-export function EnquiryForm({ listingSlug, listingName, locality, source = "contact" }: EnquiryFormProps) {
+export function EnquiryForm({ listingSlug, listingName, locality, source = "contact", onSubmitted }: EnquiryFormProps) {
   const [formData, setFormData] = useState<FormData>({
     ...initialFormData,
     preferredLocality: locality || "",
@@ -90,7 +94,7 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
     }
     if (!formData.phone.trim()) {
       newErrors.phone = "Phone number is required";
-    } else if (!/^[6-9]\d{9}$/.test(formData.phone.replace(/\D/g, ""))) {
+    } else if (!/^[6-9]\d{9}$/.test(formData.phone.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, ""))) {
       newErrors.phone = "Enter a valid 10-digit mobile number";
     }
     if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
@@ -98,13 +102,18 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
     }
 
     setErrors(newErrors);
+    // The email field sits under "More details": open it, or its message cannot be seen
+    if (newErrors.email) setShowAdvanced(true);
     return Object.keys(newErrors).length === 0;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      focusFirstError(e.currentTarget as HTMLFormElement);
+      return;
+    }
 
     try {
       const leadData = {
@@ -117,8 +126,8 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
         budgetBandId: formData.budgetBand,
         spaceType: formData.spaceType,
         moveInTimeframe: formData.moveInTimeframe,
-        meetingRoomsNeeded: formData.meetingRoomsAddon,
-        gstRequired: formData.gstInvoiceRequired,
+        meetingRoomsAddon: formData.meetingRoomsAddon,
+        gstInvoiceRequired: formData.gstInvoiceRequired,
         parkingNeeded: formData.parkingNeeded,
         powerBackupRequired: formData.powerBackupRequired,
         nearMetroPreferred: formData.nearMetroPreferred,
@@ -137,6 +146,7 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
       }
       
       setSubmitted(true);
+      onSubmitted?.();
       toast({
         title: "Enquiry Submitted!",
         description: response.message,
@@ -185,7 +195,10 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
             <a
               href={buildWhatsAppLink({
                 listingName,
-                locality: formData.preferredLocality,
+                // The dropdown holds a locality ID; the message is read by people
+                locality:
+                  localities.find((l) => l.id === formData.preferredLocality)?.name ??
+                  formData.preferredLocality,
                 teamSize: formData.teamSize,
                 budgetBand: formData.budgetBand,
                 spaceType: formData.spaceType,
@@ -218,9 +231,11 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
             value={formData.name}
             onChange={(e) => updateField("name", e.target.value)}
             placeholder="Your name"
+            aria-invalid={!!errors.name}
+            aria-describedby={errors.name ? "name-error" : undefined}
             className={errors.name ? "border-destructive" : ""}
           />
-          {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
+          {errors.name && <p id="name-error" className="text-xs text-destructive">{errors.name}</p>}
         </div>
         <div className="space-y-2">
           <Label htmlFor="phone">Phone *</Label>
@@ -230,16 +245,18 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
             value={formData.phone}
             onChange={(e) => updateField("phone", e.target.value)}
             placeholder="10-digit mobile number"
+            aria-invalid={!!errors.phone}
+            aria-describedby={errors.phone ? "phone-error" : undefined}
             className={errors.phone ? "border-destructive" : ""}
           />
-          {errors.phone && <p className="text-xs text-destructive">{errors.phone}</p>}
+          {errors.phone && <p id="phone-error" className="text-xs text-destructive">{errors.phone}</p>}
         </div>
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="teamSize">Team Size</Label>
         <Select value={formData.teamSize} onValueChange={(v) => updateField("teamSize", v)}>
-          <SelectTrigger>
+          <SelectTrigger id="teamSize">
             <SelectValue placeholder="How many people?" />
           </SelectTrigger>
           <SelectContent>
@@ -255,7 +272,7 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
       <div className="space-y-2">
         <Label htmlFor="spaceType">Space Type</Label>
         <Select value={formData.spaceType} onValueChange={(v) => updateField("spaceType", v)}>
-          <SelectTrigger>
+          <SelectTrigger id="spaceType">
             <SelectValue placeholder="What are you looking for?" />
           </SelectTrigger>
           <SelectContent>
@@ -297,9 +314,11 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
                 value={formData.email}
                 onChange={(e) => updateField("email", e.target.value)}
                 placeholder="your@email.com"
+                aria-invalid={!!errors.email}
+                aria-describedby={errors.email ? "email-error" : undefined}
                 className={errors.email ? "border-destructive" : ""}
               />
-              {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
+              {errors.email && <p id="email-error" className="text-xs text-destructive">{errors.email}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="company">Company</Label>
@@ -316,7 +335,7 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
             <div className="space-y-2">
               <Label htmlFor="preferredLocality">Preferred Locality</Label>
               <Select value={formData.preferredLocality} onValueChange={(v) => updateField("preferredLocality", v)}>
-                <SelectTrigger>
+                <SelectTrigger id="preferredLocality">
                   <SelectValue placeholder="Any locality" />
                 </SelectTrigger>
                 <SelectContent>
@@ -337,7 +356,7 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
             <div className="space-y-2">
               <Label htmlFor="budgetBand">Budget Range</Label>
               <Select value={formData.budgetBand} onValueChange={(v) => updateField("budgetBand", v)}>
-                <SelectTrigger>
+                <SelectTrigger id="budgetBand">
                   <SelectValue placeholder="Select budget" />
                 </SelectTrigger>
                 <SelectContent>
@@ -352,7 +371,7 @@ export function EnquiryForm({ listingSlug, listingName, locality, source = "cont
             <div className="space-y-2">
               <Label htmlFor="moveInTimeframe">Move-in Timeframe</Label>
               <Select value={formData.moveInTimeframe} onValueChange={(v) => updateField("moveInTimeframe", v)}>
-                <SelectTrigger>
+                <SelectTrigger id="moveInTimeframe">
                   <SelectValue placeholder="When?" />
                 </SelectTrigger>
                 <SelectContent>

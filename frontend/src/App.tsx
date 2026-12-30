@@ -119,7 +119,7 @@ const AnimatedRoutes = () => {
           <Route path="/trust" element={<Trust />} />
           <Route path="/partners" element={<Partners />} />
           <Route path="/contact" element={<Contact />} />
-          <Route path="/api-test" element={<ApiTest />} />
+          {import.meta.env.DEV && <Route path="/api-test" element={<ApiTest />} />}
           <Route path="/blog" element={<Blog />} />
           <Route path="/blog/*" element={<BlogPost />} />
         </Route>

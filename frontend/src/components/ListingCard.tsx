@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Listing, budgetBandLabels, workspaceTypeLabels } from "@/types/models";
+import { Listing, PhotoData, budgetBandLabels, workspaceTypeLabels } from "@/types/models";
 import { buildWhatsAppLink, buildCallLink } from "@/lib/whatsapp";
 import { trackListingCardClick } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -59,24 +59,26 @@ export function ListingCard({
 
   const isPremium = variant === "premium";
 
+  // Photos that failed to load (deleted at source) are skipped
+  const [brokenPhotos, setBrokenPhotos] = useState<string[]>([]);
+
   // Get all available photos
   const allPhotos = (() => {
-    const photos: string[] = [];
-    
-    // Premium listings have heroPhotos array with objects
-    if (listing.heroPhotos && listing.heroPhotos.length > 0) {
-      listing.heroPhotos.forEach(photo => {
-        const photoUrl = typeof photo === 'string' ? photo : photo?.url;
-        if (photoUrl) photos.push(photoUrl);
-      });
-    }
-    // Regular listings have photos array with strings
-    else if (listing.photos && listing.photos.length > 0) {
-      photos.push(...listing.photos);
-    }
-    
-    return photos;
+    const urls = (list: (PhotoData | string)[] = []) =>
+      list
+        .map((photo) => (typeof photo === 'string' ? photo : photo?.url))
+        .filter((url: string | undefined) => url && !brokenPhotos.includes(url)) as string[];
+
+    // Premium listings have heroPhotos objects, regular listings a photos array of strings
+    const primary = urls(listing.heroPhotos?.length ? listing.heroPhotos : listing.photos);
+    if (primary.length > 0) return primary;
+
+    // No usable cover photo: fall back to the first working offering photo
+    return urls(
+      Object.values(listing.offerings || {}).flatMap((offering) => offering.photos || [])
+    ).slice(0, 1);
   })();
+  const photoIndex = currentPhotoIndex % Math.max(allPhotos.length, 1);
 
   // Auto-scroll functionality
   useEffect(() => {
@@ -153,8 +155,10 @@ export function ListingCard({
         {allPhotos.length > 0 ? (
           <>
             <img
-              src={allPhotos[currentPhotoIndex]}
-              alt={`${listing.displayName} - Photo ${currentPhotoIndex + 1}`}
+              key={allPhotos[photoIndex]}
+              src={allPhotos[photoIndex]}
+              alt={`${listing.displayName} - Photo ${photoIndex + 1}`}
+              onError={() => setBrokenPhotos((broken) => [...broken, allPhotos[photoIndex]])}
               className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
               loading="lazy"
             />
@@ -167,7 +171,7 @@ export function ListingCard({
                     key={index}
                     className={cn(
                       "h-1.5 w-1.5 rounded-full transition-all duration-300",
-                      index === currentPhotoIndex 
+                      index === photoIndex 
                         ? "bg-white scale-125" 
                         : "bg-white/60"
                     )}
@@ -345,7 +349,7 @@ export function ListingCard({
               }}
             >
               <MessageCircle className="h-3 w-3" />
-              <span className="hidden sm:inline ml-1">WhatsApp</span>
+              <span className="sr-only sm:not-sr-only sm:ml-1">WhatsApp</span>
             </AnimatedButton>
             <AnimatedButton 
               variant="call" 
@@ -359,7 +363,7 @@ export function ListingCard({
               }}
             >
               <Phone className="h-3 w-3" />
-              <span className="hidden sm:inline ml-1">Call</span>
+              <span className="sr-only sm:not-sr-only sm:ml-1">Call</span>
             </AnimatedButton>
           </div>
         </div>

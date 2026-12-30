@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { useLocation, useNavigationType } from "react-router-dom";
 import { Loader2, SlidersHorizontal, Grid3X3, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -8,6 +9,7 @@ import { ListingCard } from "@/components/ListingCard";
 import { ListingGridSkeleton } from "@/components/Skeletons";
 import { SearchPagination } from "@/components/SearchPagination";
 import { AppliedFilters } from "@/components/AppliedFilters";
+import { useLocalities } from "@/hooks/useApi";
 import { SearchEmptyState } from "@/components/SearchEmptyState";
 import { StickyCTA } from "@/components/StickyCTA";
 import { InlineLoadingAnimation } from "@/components/LoadingAnimation";
@@ -32,7 +34,18 @@ const initialFilters: SearchFilters = {
   amenities: [],
 };
 
+// Filter state is read from the URL once, so start again when a link or the Back button
+// changes the URL. Our own URL updates use "replace" and keep the current state.
 export default function Explore() {
+  const { key } = useLocation();
+  const navigationType = useNavigationType();
+  const stateKey = useRef(key);
+  if (navigationType !== "REPLACE") stateKey.current = key;
+
+  return <ExploreResults key={stateKey.current} />;
+}
+
+function ExploreResults() {
   const {
     parseFiltersFromUrl,
     updateUrlWithFilters,
@@ -64,6 +77,7 @@ export default function Explore() {
     data: searchData,
     isLoading,
     error,
+    refetch,
     searchQuery,
     updateSearchQuery,
     debouncedQuery
@@ -107,12 +121,15 @@ export default function Explore() {
     }
   }, [debouncedQuery, filters, sort, page]);
 
-  // Reset page when filters change
+  // Reset page when filters change, but not on first render: the URL may ask for a later page
+  const criteria = JSON.stringify([filters, sort, debouncedQuery]);
+  const previousCriteria = useRef(criteria);
   useEffect(() => {
-    if (page !== 1) {
+    if (previousCriteria.current !== criteria) {
+      previousCriteria.current = criteria;
       setPage(1);
     }
-  }, [filters, sort, debouncedQuery]);
+  }, [criteria]);
 
   const handleFilterChange = (newFilters: SearchFilters) => {
     // Track filter changes
@@ -213,9 +230,18 @@ export default function Explore() {
   ]);
   const websiteSchema = generateWebSiteSchema();
 
+  // Links carry locality IDs ("cyber-city"); headings and titles need the names
+  const { data: localitiesData } = useLocalities();
+  const localityNames = filters.locality.map((id) =>
+    id === 'other-locality'
+      ? 'other localities'
+      : localitiesData?.localities.find((l) => l.id === id)?.name ?? id
+  );
+  const localityList = localityNames.join(", ");
+
   // Generate dynamic SEO based on filters
   const seoData = useMemo(() => {
-    const localities = filters.locality.length > 0 ? filters.locality.join(", ") : "";
+    const localities = localityList;
     const cities = filters.city.length > 0 ? filters.city.join(", ") : "Delhi NCR";
     const budgetText = filters.budgetBand.length > 0 ? ` | Budget ${filters.budgetBand.join(", ")}` : "";
     
@@ -243,7 +269,7 @@ export default function Explore() {
     ];
     
     return { title, description, keywords };
-  }, [filters, total]);
+  }, [filters, total, localityList]);
 
   const handleSuggestedSearch = (localityId: string) => {
     setFilters({
@@ -302,14 +328,11 @@ export default function Explore() {
         <div className="text-center">
           <h2 className="text-xl font-semibold text-destructive">Unable to load listings</h2>
           <p className="text-muted-foreground mt-2">
-            {error instanceof Error && error.message.includes('Network error') 
-              ? 'Please check if the backend server is running'
-              : 'Please try again later'
-            }
+            Please check your connection and try again.
           </p>
-          <p className="text-sm text-muted-foreground mt-1">
-            Backend should be running at: {import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}
-          </p>
+          <Button className="mt-4" onClick={() => refetch()}>
+            Try again
+          </Button>
         </div>
       </div>
     );
@@ -350,6 +373,8 @@ export default function Explore() {
                   variant={viewMode === 'grid' ? 'default' : 'ghost'}
                   size="sm"
                   onClick={() => setViewMode('grid')}
+                  aria-label="Grid view"
+                  aria-pressed={viewMode === 'grid'}
                   className="h-8 w-8 p-0 btn-premium"
                 >
                   <Grid3X3 className="h-4 w-4" />
@@ -358,6 +383,8 @@ export default function Explore() {
                   variant={viewMode === 'list' ? 'default' : 'ghost'}
                   size="sm"
                   onClick={() => setViewMode('list')}
+                  aria-label="List view"
+                  aria-pressed={viewMode === 'list'}
                   className="h-8 w-8 p-0 btn-premium"
                 >
                   <List className="h-4 w-4" />
@@ -366,7 +393,7 @@ export default function Explore() {
 
               {/* Sort */}
               <Select value={sort} onValueChange={handleSortChange}>
-                <SelectTrigger className="w-[140px] btn-premium text-sm">
+                <SelectTrigger className="w-[140px] btn-premium text-sm" aria-label="Sort by">
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent className="glass">
@@ -411,15 +438,15 @@ export default function Explore() {
                      filters.city.includes('Noida') && 
                      filters.city.includes('Gurugram') ? (
                   filters.locality.length > 0 
-                    ? `Workspaces in ${filters.locality.length === 1 ? filters.locality[0] : `${filters.locality.length} areas`} (Delhi NCR)`
+                    ? `Workspaces in ${filters.locality.length === 1 ? localityNames[0] : `${filters.locality.length} areas`} (Delhi NCR)`
                     : "All Workspaces in Delhi NCR"
                 ) : filters.city.length === 1 ? (
                   filters.locality.length > 0 
-                    ? `Workspaces in ${filters.locality.length === 1 ? filters.locality[0] : `${filters.locality.length} areas`} (${filters.city[0]})`
+                    ? `Workspaces in ${filters.locality.length === 1 ? localityNames[0] : `${filters.locality.length} areas`} (${filters.city[0]})`
                     : `All Workspaces in ${filters.city[0]}`
                 ) : (
                   filters.locality.length > 0 
-                    ? `Workspaces in ${filters.locality.length === 1 ? filters.locality[0] : `${filters.locality.length} areas`}`
+                    ? `Workspaces in ${filters.locality.length === 1 ? localityNames[0] : `${filters.locality.length} areas`}`
                     : `Workspaces in ${filters.city.join(', ')}`
                 )}
               </h1>
@@ -472,7 +499,7 @@ export default function Explore() {
                 ease: "power2.out",
               }}
               className={cn(
-                "grid gap-6",
+                "grid grid-cols-1 gap-6",
                 viewMode === 'grid' 
                   ? "sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" 
                   : "grid-cols-1 max-w-4xl"

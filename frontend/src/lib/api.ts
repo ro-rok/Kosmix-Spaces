@@ -270,8 +270,8 @@ export const api = {
       budgetBandId: string;
       spaceType: string;
       moveInTimeframe?: string;
-      meetingRoomsNeeded?: boolean;
-      gstRequired?: boolean;
+      meetingRoomsAddon?: boolean;
+      gstInvoiceRequired?: boolean;
       parkingNeeded?: boolean;
       powerBackupRequired?: boolean;
       nearMetroPreferred?: boolean;
@@ -298,13 +298,9 @@ export const api = {
     // Get related listings
     getRelatedListings: (slug: string, limit: number = 6) =>
       apiRequest<{
-        leadId: string;
-        message: string;
-        whatsappDeepLink: string;
-      }>("/public/leads", {
-        method: "POST",
-        body: JSON.stringify(lead),
-      }),
+        items: import("@/types/models").Listing[];
+        total: number;
+      }>(`/public/listings/${slug}/related?limit=${limit}`),
 
     // Site visits
     createSiteVisit: (visit: {
@@ -314,7 +310,7 @@ export const api = {
       listingIds: string[];
       preferredSlots: Array<{
         date: string;
-        timeSlot: string;
+        timeWindow: string;
       }>;
       visitorCount: number;
     }) =>
