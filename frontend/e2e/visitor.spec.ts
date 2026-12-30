@@ -31,8 +31,10 @@ test("a saved office is on the shortlist after a reload", async ({ page }) => {
 
 test("title, canonical address and structured data", async ({ page }) => {
   await page.goto(`/spaces${made.slug}`);
-  await expect(page.locator('meta[name="description"]')).toHaveCount(1);
   await expect(page).toHaveTitle(new RegExp(made.name));
+  // Checked after the page has taken over, when the defaults in index.html must be gone.
+  for (const only of ["title", 'meta[name="description"]', 'meta[property="og:title"]', 'meta[property="og:description"]', 'meta[property="og:type"]', 'meta[name="twitter:card"]', 'link[rel="canonical"]'])
+    await expect(page.locator(`head ${only}`), only).toHaveCount(1);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://kosmixspaces.in/spaces${made.slug}`);
   const data = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(data.join("")).toContain("CoworkingSpace");
@@ -121,9 +123,12 @@ test("the live hall falls back when its graphics are lost, and leaving it repeat
   // Test browsers draw in software, which the page declines; here it is told otherwise.
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
+    const seen: WebGL2RenderingContext[] = [];
+    Object.assign(window, { __gl: seen });
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: Record<string, unknown>) {
       const context = original.call(this, type, { ...options, failIfMajorPerformanceCaveat: false }) as WebGL2RenderingContext | null;
-      if (context && type === "webgl2") {
+      if (context && type === "webgl2" && !seen.includes(context)) {
+        if (this.isConnected) seen.push(context); // the capability check draws on a canvas outside the page
         const read = context.getParameter.bind(context);
         context.getParameter = (name: number) => (name === 0x9246 || name === context.RENDERER ? "Test GPU" : read(name));
       }
@@ -134,12 +139,17 @@ test("the live hall falls back when its graphics are lost, and leaving it repeat
   const hall = page.locator("section.hall");
   test.skip(!(await hall.evaluate(e => e.classList.contains("live"))), "this browser has no WebGL 2 to draw with");
   const canvas = hall.locator("canvas");
+  // Leave by the fixed header: a click inside the walk scrolls it, which moves what is being clicked.
   for (let n = 0; n < 4; n++) {
     await expect(canvas).toHaveCount(1);
-    await page.locator('[data-t="explore"]').click();
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Offices" }).click();
     await expect(page).toHaveURL(/\/explore/);
+    await expect(page.locator("html")).not.toHaveAttribute("data-go");
     await page.goBack();
   }
+  // Only the walk now on screen may still hold a 3D context.
+  // The walk starts after the page does, so wait for it.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __gl: WebGL2RenderingContext[] }).__gl.filter(c => !c.isContextLost()).length)).toBe(1);
   await expect(canvas).toHaveCount(1);
   await canvas.evaluate(c => (c as HTMLCanvasElement).getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext());
   await expect(hall).toHaveClass(/still/);

@@ -1,4 +1,9 @@
+import { useLayoutEffect } from "react";
 import { Helmet } from "react-helmet-async";
+
+// The defaults written into index.html. On React 19 react-helmet-async adds a page's own tags
+// without removing these, which left two descriptions with the default one first.
+const SHELL_TAGS = Array.from(document.head.querySelectorAll("[data-rh]"));
 
 interface SEOProps {
   title?: string;
@@ -36,6 +41,10 @@ export function SEO({
   canonical,
   noindex = false,
 }: SEOProps) {
+  useLayoutEffect(() => {
+    SHELL_TAGS.forEach((tag) => tag.remove());
+  }, []);
+
   // Use provided values or fall back to defaults
   const pageTitle = title || DEFAULT_TITLE;
   const pageDescription = description || DEFAULT_DESCRIPTION;
