@@ -1,4 +1,5 @@
 """Admin partner management routes."""
+import re
 from typing import List, Optional, Literal
 from fastapi import APIRouter, Depends, Query, Request
 from bson import ObjectId
@@ -44,9 +45,9 @@ async def get_partners(
         filter_query["status"] = status
     if search:
         filter_query["$or"] = [
-            {"workspaceBrandName": {"$regex": search, "$options": "i"}},
-            {"contactName": {"$regex": search, "$options": "i"}},
-            {"email": {"$regex": search, "$options": "i"}}
+            {"workspaceBrandName": {"$regex": re.escape(search), "$options": "i"}},
+            {"contactName": {"$regex": re.escape(search), "$options": "i"}},
+            {"email": {"$regex": re.escape(search), "$options": "i"}}
         ]
     
     # Get total count

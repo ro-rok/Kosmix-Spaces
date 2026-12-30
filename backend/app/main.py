@@ -3,6 +3,9 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
+import logging
 from contextlib import asynccontextmanager
 from bson.errors import InvalidId
 
@@ -126,6 +129,8 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         
         # Create structured error
         error_dict = {
+            "loc": list(error.get("loc", [])),
+            "msg": error.get("msg"),
             "field": field_path,
             "type": error.get("type"),
             "message": error.get("msg"),
@@ -157,6 +162,18 @@ async def app_error_handler(request: Request, exc: AppError):
         status_code=exc.status_code,
         content=exc.to_dict()
     )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def server_error_without_details(request: Request, exc: StarletteHTTPException):
+    """Routes put exception text in 500 responses; log it here and keep it here."""
+    if exc.status_code >= 500:
+        logging.getLogger(__name__).error(
+            "%s %s failed: %s", request.method, request.url.path, exc.detail)
+        exc = StarletteHTTPException(
+            exc.status_code, "An internal error occurred. Please try again later.",
+            headers=exc.headers)
+    return await http_exception_handler(request, exc)
 
 
 @app.exception_handler(InvalidId)

@@ -1,15 +1,17 @@
 """Partner schemas."""
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
+
+from app.schemas.lead import Name, Phone
 
 
 class PartnerRegisterRequest(BaseModel):
     """Partner registration request."""
-    workspaceBrandName: str
-    contactName: str
-    phone: str
+    workspaceBrandName: Name
+    contactName: Name
+    phone: Phone
     email: EmailStr
-    password: str
+    password: str = Field(min_length=6, max_length=128)
 
 
 class PartnerResponse(BaseModel):

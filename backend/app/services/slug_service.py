@@ -2,6 +2,7 @@
 import re
 import hashlib
 from typing import Optional
+from bson import ObjectId
 from app.db.mongodb import get_database
 
 
@@ -63,11 +64,13 @@ def generate_slug(partner_name: str, locality: str, listing_name: str) -> dict:
 async def resolve_slug_collision(base_slug: str, listing_id: str) -> str:
     """Resolve slug collision by adding hash suffix."""
     db = get_database()
+    # Stored IDs are ObjectIds, so a string would not exclude the listing itself
+    own_id = ObjectId(listing_id) if ObjectId.is_valid(listing_id) else listing_id
     
     # Check if base slug exists
     existing = await db.premium_listings.find_one({
         "slugData.slug": base_slug,
-        "_id": {"$ne": listing_id}  # Exclude current listing
+        "_id": {"$ne": own_id}  # Exclude current listing
     })
     
     if not existing:
@@ -80,7 +83,7 @@ async def resolve_slug_collision(base_slug: str, listing_id: str) -> str:
     # Double-check the collision-resolved slug is unique
     collision_existing = await db.premium_listings.find_one({
         "slugData.slug": collision_slug,
-        "_id": {"$ne": listing_id}
+        "_id": {"$ne": own_id}
     })
     
     if collision_existing:

@@ -2,7 +2,10 @@
 from datetime import datetime
 from typing import List, Optional, Dict, Any, Literal
 from bson import ObjectId
-from pydantic import BaseModel, Field, ConfigDict, validator
+from pydantic import (
+    BaseModel, Field, ConfigDict, StringConstraints, field_validator, model_validator, validator
+)
+from typing_extensions import Annotated
 from app.models.common import TimestampMixin, PyObjectId
 
 
@@ -17,6 +20,16 @@ OfferingType = Literal[
 
 PricingUnit = Literal["month", "hr", "day", "NA"]
 BudgetBand = Literal["₹", "₹₹", "₹₹₹"]
+
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
+PlaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+Overview = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
+
+# Sending null for one of these leaves the stored value alone
+NOT_CLEARABLE = {
+    "displayName", "overview", "locality", "city", "amenities", "highlights", "offerings",
+    "nearMetro", "weekendAccess", "twentyFourSevenAccess", "parking", "powerBackup",
+}
 
 
 class HeroPhoto(BaseModel):
@@ -289,18 +302,49 @@ class PremiumListingCreate(BaseModel):
     weekendAccess: bool = False
 
 
+class PhotoInput(BaseModel):
+    """A photo as the upload route returned it."""
+    url: str = Field(min_length=1, max_length=2000)
+    publicId: str = Field(min_length=1, max_length=500)
+    width: int
+    height: int
+    bytes: int
+    format: str
+
+
+class OfferingInput(BaseModel):
+    """What a partner may set on an offering. Other keys are ignored."""
+    title: Optional[str] = Field(None, max_length=200)
+    description: Optional[str] = Field(None, max_length=5000)
+    features: Optional[List[str]] = Field(None, max_length=100)
+    enabled: Optional[bool] = None
+    startingPrice: Optional[int] = Field(None, ge=0)
+    unit: Optional[PricingUnit] = None
+    budgetBand: Optional[BudgetBand] = None
+    capacity: Optional[Dict[str, Any]] = None
+    availability: Optional[str] = Field(None, max_length=200)
+    photos: Optional[List[PhotoInput]] = Field(None, max_length=50)
+
+    @field_validator("startingPrice", "unit", "budgetBand", mode="before")
+    @classmethod
+    def blank_means_not_given(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("Not a price")
+        return None if value == "" else value
+
+
 class PremiumListingUpdate(BaseModel):
     """Request model for updating premium listing."""
-    displayName: Optional[str] = None
-    overview: Optional[str] = None
-    locality: Optional[str] = None
-    city: Optional[str] = None
+    displayName: Optional[Title] = None
+    overview: Optional[Overview] = None
+    locality: Optional[PlaceName] = None
+    city: Optional[PlaceName] = None
     exactAddress: Optional[str] = None
     nearMetro: Optional[bool] = None
     metroNote: Optional[str] = None
     amenities: Optional[List[str]] = None
     highlights: Optional[List[str]] = None
-    offerings: Optional[Dict[OfferingType, PremiumOffering]] = None
+    offerings: Optional[Dict[OfferingType, OfferingInput]] = None
     accessHours: Optional[str] = None
     weekendAccess: Optional[bool] = None
     # Location fields
@@ -315,6 +359,13 @@ class PremiumListingUpdate(BaseModel):
     wifiDetails: Optional[str] = None
     houseRules: Optional[str] = None
     specialInstructions: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def null_means_unchanged(cls, data):
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if not (v is None and k in NOT_CLEARABLE)}
+        return data
 
 
 class OfferingUpdateRequest(BaseModel):

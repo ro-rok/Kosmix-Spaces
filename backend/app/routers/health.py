@@ -49,7 +49,7 @@ async def health_check(request: Request):
                 await db.command("ping")
                 health_data["database"] = "connected"
             except Exception as db_error:
-                health_data["database"] = f"error: {str(db_error)}"
+                health_data["database"] = "error"
                 health_data["status"] = "degraded"
                 # Only log database errors for external requests
                 if not is_internal:
@@ -83,8 +83,7 @@ async def health_check(request: Request):
             status_code=500,
             detail={
                 "error": "Health check failed",
-                "message": str(e),
-                "debug": settings.debug
+                "message": "Unavailable"
             }
         )
 

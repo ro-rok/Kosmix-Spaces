@@ -1,6 +1,7 @@
 """JWT authentication and password hashing."""
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any
+from bson import ObjectId
 from jose import JWTError, jwt
 import bcrypt
 from fastapi import Depends, HTTPException, status
@@ -8,6 +9,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.core.config import get_settings
 from app.core.errors import UnauthorizedError, ForbiddenError
+from app.db.mongodb import get_database
 
 settings = get_settings()
 security = HTTPBearer()
@@ -80,7 +82,20 @@ async def get_current_user(
     """Get current user from JWT token."""
     token = credentials.credentials
     payload = decode_token(token)
+    if payload.get("role") == "PARTNER":
+        payload["partnerStatus"] = await _usable_partner_status(payload.get("partnerId"))
     return payload
+
+
+async def _usable_partner_status(partner_id: Optional[str]) -> str:
+    """The account's status now: a token must not outlive a suspension or deletion."""
+    partner = None
+    if partner_id and ObjectId.is_valid(partner_id):
+        partner = await get_database().partners.find_one(
+            {"_id": ObjectId(partner_id)}, {"status": 1})
+    if not partner or partner.get("status") == "SUSPENDED":
+        raise ForbiddenError("This account can no longer be used. Please contact support.")
+    return partner.get("status")
 
 
 async def require_partner(
@@ -91,6 +106,16 @@ async def require_partner(
         raise ForbiddenError("Partner access required")
     if not current_user.get("partnerId"):
         raise ForbiddenError("Invalid partner token")
+    return current_user
+
+
+async def require_active_partner(
+    current_user: Dict[str, Any] = Depends(require_partner)
+) -> Dict[str, Any]:
+    """Require an approved partner, for anything that changes data."""
+    if current_user.get("partnerStatus") != "ACTIVE":
+        raise ForbiddenError(
+            "Your account is waiting for approval. You can submit once it is approved.")
     return current_user
 
 

@@ -152,19 +152,38 @@ async def update_premium_listing(listing_id: str, partner_id: str, update_data: 
             location_updated = True
     
     # Handle other fields
+    # Offerings are merged: only the offerings and fields that were sent change
+    for offering_type, offering in (update_data.get("offerings") or {}).items():
+        stored = (listing.get("offerings") or {}).get(offering_type) or {}
+        if not stored:
+            stored = {"type": offering_type, "title": _get_default_offering_title(offering_type),
+                      "description": "", "features": [], "enabled": False, "photos": []}
+            update_doc[f"offerings.{offering_type}"] = stored = dict(stored)
+        for field, value in offering.items():
+            if value is None and field in ("title", "description", "features", "enabled", "photos"):
+                continue
+            if field == "photos":
+                value = _merge_photos(listing, offering_type, value)
+            if f"offerings.{offering_type}" in update_doc:
+                update_doc[f"offerings.{offering_type}"][field] = value
+            else:
+                update_doc[f"offerings.{offering_type}.{field}"] = value
+    
     if "amenities" in update_data:
         update_doc["amenities"] = update_data["amenities"]
     
     if "highlights" in update_data:
         update_doc["highlights"] = update_data["highlights"]
     
-    # Update slug if basic info changed
-    if any(field in update_data for field in ["displayName", "locality"]):
+    # A new public address only when the name or locality really changes
+    new_locality = update_data.get("locality", listing["location"]["locality"])
+    new_name = update_data.get("displayName", listing["displayName"])
+    if (new_locality, new_name) != (listing["location"]["locality"], listing["displayName"]):
         partner = await db.partners.find_one({"_id": ObjectId(partner_id)})
         new_slug_data = await ensure_unique_slug(
             partner["workspaceBrandName"],
-            update_data.get("locality", listing["location"]["locality"]),
-            update_data.get("displayName", listing["displayName"]),
+            new_locality,
+            new_name,
             listing_id
         )
         update_doc["slugData"] = new_slug_data
@@ -187,6 +206,28 @@ async def update_premium_listing(listing_id: str, partner_id: str, update_data: 
     
     # Return updated listing
     return await get_premium_listing(listing_id, partner_id)
+
+
+def all_photos(listing: dict) -> Dict[str, dict]:
+    """Every stored photo of a listing, by public ID."""
+    photos = list(listing.get("heroPhotos") or [])
+    for offering in (listing.get("offerings") or {}).values():
+        photos += offering.get("photos") or []
+    return {photo["publicId"]: photo for photo in photos
+            if isinstance(photo, dict) and photo.get("publicId")}
+
+
+def _merge_photos(listing: dict, offering_type: str, photos: List[dict]) -> List[dict]:
+    """The offering's new photo list. A photo already stored keeps what was stored."""
+    stored = all_photos(listing)
+    merged = []
+    for order, photo in enumerate(photos):
+        existing = stored.get(photo["publicId"])
+        document = dict(existing) if existing else OfferingPhoto(
+            **photo, offeringType=offering_type).model_dump()
+        document.update(offeringType=offering_type, order=order)
+        merged.append(document)
+    return merged
 
 
 async def update_offering(listing_id: str, partner_id: str, offering_type: OfferingType, offering_data: dict) -> dict:
@@ -291,9 +332,9 @@ async def remove_offering_photo(listing_id: str, partner_id: str, offering_type:
     # Verify listing exists and belongs to partner
     await get_premium_listing(listing_id, partner_id)
     
-    # Remove photo
+    # Remove photo. The filter makes "nothing matched" mean the photo is not there
     result = await db.premium_listings.update_one(
-        {"_id": ObjectId(listing_id)},
+        {"_id": ObjectId(listing_id), f"offerings.{offering_type}.photos.publicId": public_id},
         {
             "$pull": {f"offerings.{offering_type}.photos": {"publicId": public_id}},
             "$set": {"updatedAt": datetime.utcnow()}
@@ -323,6 +364,9 @@ async def reorder_offering_photos(listing_id: str, partner_id: str, offering_typ
             photo = photo_lookup[public_id].copy()
             photo["order"] = i
             reordered_photos.append(photo)
+    
+    # Photos the caller did not list stay, after the ones it did
+    reordered_photos += [photo for photo in current_photos if photo["publicId"] not in photo_order]
     
     # Update database
     await db.premium_listings.update_one(
@@ -420,6 +464,7 @@ async def submit_listing_for_review(listing_id: str, partner_id: str) -> dict:
         {
             "$set": {
                 "verificationStatus": "PENDING_REVIEW",
+                "isPublished": False,
                 "updatedAt": datetime.utcnow()
             }
         }
@@ -437,7 +482,7 @@ async def get_partner_listings(partner_id: str, page: int = 1, page_size: int = 
     # Get listings
     cursor = db.premium_listings.find(
         {"partnerId": ObjectId(partner_id)}
-    ).sort("updatedAt", -1).skip(skip).limit(page_size)
+    ).sort([("updatedAt", -1), ("_id", -1)]).skip(skip).limit(page_size)
     
     listings = await cursor.to_list(length=page_size)
     

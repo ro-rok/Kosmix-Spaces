@@ -9,7 +9,7 @@ from app.models.location import (
     LocalityRequest, LocalityApprovalRequest, LocalityStatus,
     Locality, City
 )
-from app.core.security import get_current_partner, get_current_admin
+from app.core.security import require_active_partner, get_current_admin
 from app.schemas.public_location import (
     PublicLocalitiesByCity, PublicLocality, PublicLocalitySearch
 )
@@ -88,7 +88,7 @@ async def search_localities(
 @router.post("/localities", response_model=Locality)
 async def add_locality(
     request: LocalityRequest,
-    current_partner: Dict[str, Any] = Depends(get_current_partner)
+    current_partner: Dict[str, Any] = Depends(require_active_partner)
 ):
     """Add a new locality (requires partner authentication)."""
     db = get_database()

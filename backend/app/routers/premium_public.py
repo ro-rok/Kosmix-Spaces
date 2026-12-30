@@ -112,7 +112,7 @@ async def get_enhanced_listings(
     
     # Sorting and pagination
     sort: str = Query("best_match", description="Sort order: best_match, recommended, most_enquired, budget_low"),
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=10000),
     pageSize: int = Query(20, ge=1, le=100)
 ):
     """Get enhanced listings with advanced filtering."""

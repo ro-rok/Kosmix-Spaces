@@ -263,7 +263,7 @@ async def performance_health_check() -> Dict[str, Any]:
         return {
             "success": False,
             "status": "error",
-            "error": str(e),
+            "error": "Unavailable",
             "timestamp": datetime.utcnow().isoformat()
         }
 

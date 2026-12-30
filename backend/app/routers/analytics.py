@@ -22,6 +22,13 @@ security = HTTPBearer()
 settings = get_settings()
 
 
+def _csv_cell(value):
+    """Visitors supply these values; a spreadsheet must not run one as a formula."""
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return f"'{value}"
+    return value
+
+
 @router.options("/events")
 async def options_events():
     """Handle CORS preflight for events endpoint."""
@@ -316,9 +323,13 @@ async def get_conversion_funnel(
     Admin can see global funnel, partners see their own funnel.
     """
     try:
-        partner_id = None
-        if current_user.get("role") == "PARTNER":
-            partner_id = current_user.get("partnerId")
+        # The figures are site-wide. Partners have /api/partner/analytics/funnel
+        if current_user.get("role") != "ADMIN":
+            raise AppError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code="ACCESS_DENIED",
+                message="Admin access required"
+            )
         
         # Default to last 30 days
         if not start_date:
@@ -328,10 +339,10 @@ async def get_conversion_funnel(
         
         analytics_service = get_analytics_service()
         
-        # For partners, we need to filter by their listings
-        # For now, return global funnel (can be enhanced later)
         funnel = await analytics_service.get_conversion_funnel(start_date, end_date)
         return funnel
+    except AppError:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -405,7 +416,7 @@ async def export_analytics_csv(
         
         # Write rows
         for event in events:
-            writer.writerow([
+            writer.writerow([_csv_cell(value) for value in [
                 event.get("eventId", ""),
                 event.get("eventName", ""),
                 event.get("timestamp", "").isoformat() if event.get("timestamp") else "",
@@ -428,7 +439,7 @@ async def export_analytics_csv(
                 event.get("deviceType", ""),
                 event.get("viewportWidth", ""),
                 event.get("viewportHeight", "")
-            ])
+            ]])
         
         csv_content = output.getvalue()
         output.close()

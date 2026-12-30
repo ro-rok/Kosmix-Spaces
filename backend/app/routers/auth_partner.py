@@ -1,4 +1,5 @@
 """Partner authentication routes."""
+import re
 from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException
 from app.core.security import (
@@ -14,9 +15,15 @@ from app.db.mongodb import get_database
 from app.core.errors import UnauthorizedError, ConflictError
 from bson import ObjectId
 from datetime import datetime
+from pymongo.errors import DuplicateKeyError
 
 router = APIRouter()
 settings = get_settings()
+
+
+def _email_match(email: str) -> dict:
+    """The whole address, whatever its capitals, with no character read as a pattern."""
+    return {"$regex": f"^{re.escape(email)}$", "$options": "i"}
 
 
 @router.post("/register", response_model=PartnerResponse)
@@ -26,7 +33,7 @@ async def register_partner(partner: PartnerRegisterRequest):
     
     try:
         # Check if email already exists
-        existing = await db.partners.find_one({"email": partner.email})
+        existing = await db.partners.find_one({"email": _email_match(partner.email)})
         if existing:
             raise ConflictError("Email already registered")
         
@@ -58,6 +65,8 @@ async def register_partner(partner: PartnerRegisterRequest):
         )
     except ConflictError:
         raise
+    except DuplicateKeyError:
+        raise ConflictError("Email already registered")
     except Exception as e:
         print(f"Error in partner registration: {e}")
         raise HTTPException(status_code=500, detail="Registration failed")
@@ -69,7 +78,7 @@ async def login_partner(credentials: PartnerLoginRequest):
     db = get_database()
     
     # Try case-insensitive email search first
-    partner = await db.partners.find_one({"email": {"$regex": f"^{credentials.email}$", "$options": "i"}})
+    partner = await db.partners.find_one({"email": _email_match(credentials.email)})
     if not partner:
         raise UnauthorizedError("Account not found. Please check your email or register.")
     

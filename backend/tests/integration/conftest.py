@@ -83,6 +83,7 @@ class Api:
 
     def __init__(self, loop):
         self.loop = loop
+        self.client = ("127.0.0.1", 50000)
 
     def request(self, method, path, token=None, headers=None, **kwargs):
         headers = dict(headers or {})
@@ -90,7 +91,8 @@ class Api:
             headers["Authorization"] = f"Bearer {token}"
 
         async def send():
-            transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+            transport = httpx.ASGITransport(app=app, raise_app_exceptions=False,
+                                            client=self.client)
             async with httpx.AsyncClient(transport=transport, base_url="http://test",
                                          follow_redirects=True) as http:
                 return await http.request(method, path, headers=headers, **kwargs)

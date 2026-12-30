@@ -23,6 +23,7 @@ from app.services.design_system_service import (
     reset_design_system_to_defaults
 )
 from app.core.errors import AppError
+from app.core.security import require_admin
 
 router = APIRouter()
 
@@ -47,7 +48,7 @@ async def get_design_config(
         )
 
 
-@router.put("/config")
+@router.put("/config", dependencies=[Depends(require_admin)])
 async def update_design_config(
     updates: DesignSystemConfigUpdate,
     updated_by: Optional[str] = None
@@ -141,7 +142,7 @@ async def track_analytics(analytics_data: DesignSystemAnalytics):
         )
 
 
-@router.get("/metrics")
+@router.get("/metrics", dependencies=[Depends(require_admin)])
 async def get_metrics():
     """Get design system metrics (admin only)."""
     try:
@@ -162,7 +163,7 @@ async def get_metrics():
         )
 
 
-@router.get("/export")
+@router.get("/export", dependencies=[Depends(require_admin)])
 async def export_config():
     """Export complete design system configuration (admin only)."""
     try:
@@ -179,7 +180,7 @@ async def export_config():
         )
 
 
-@router.post("/import")
+@router.post("/import", dependencies=[Depends(require_admin)])
 async def import_config(config_data: Dict[str, Any]):
     """Import design system configuration (admin only)."""
     try:
@@ -202,7 +203,7 @@ async def import_config(config_data: Dict[str, Any]):
         )
 
 
-@router.post("/reset")
+@router.post("/reset", dependencies=[Depends(require_admin)])
 async def reset_config():
     """Reset design system to default configuration (admin only)."""
     try:
@@ -350,6 +351,6 @@ async def design_system_health():
         return {
             "success": False,
             "status": "unhealthy",
-            "error": str(e),
+            "error": "Unavailable",
             "timestamp": None
         }

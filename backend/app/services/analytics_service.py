@@ -15,6 +15,12 @@ from app.models.analytics import (
 from app.models.partner import PartnerAccount
 
 
+class _EnrichedEvent(AnalyticsEventCreate):
+    """An incoming event plus what the server looks up about its listing."""
+    locality: Optional[str] = None
+    city: Optional[str] = None
+
+
 class AnalyticsService:
     """Service for analytics operations."""
     
@@ -505,7 +511,7 @@ class AnalyticsService:
     
     async def _enrich_event_data(self, event_data: AnalyticsEventCreate) -> AnalyticsEventCreate:
         """Enrich event data with listing/partner context and derived fields."""
-        enriched_data = event_data.model_copy()
+        enriched_data = _EnrichedEvent(**event_data.model_dump())
         
         # Normalize event names (backward compatibility)
         # Map listing_card_click to listing_click for consistency
@@ -534,8 +540,9 @@ class AnalyticsService:
                     # Try to get locality from location.locality (premium format) or locality (legacy)
                     enriched_data.locality = listing.get("location", {}).get("locality") or listing.get("locality")
                     enriched_data.city = listing.get("location", {}).get("city") or listing.get("city", "Delhi")
-                    if not enriched_data.partnerId:
-                        enriched_data.partnerId = listing.get("partnerId")
+                    # The listing decides the owner, not whoever sent the event
+                    if listing.get("partnerId"):
+                        enriched_data.partnerId = str(listing["partnerId"])
             except Exception:
                 pass  # Invalid ObjectId or listing not found
         elif event_data.listingSlug:
@@ -569,10 +576,8 @@ class AnalyticsService:
                     enriched_data.listingId = str(listing["_id"])
                     enriched_data.locality = listing.get("location", {}).get("locality") or listing.get("locality")
                     enriched_data.city = listing.get("location", {}).get("city") or listing.get("city", "Delhi")
-                    if not enriched_data.partnerId:
-                        partner_id = listing.get("partnerId")
-                        if partner_id:
-                            enriched_data.partnerId = str(partner_id) if not isinstance(partner_id, str) else partner_id
+                    if listing.get("partnerId"):
+                        enriched_data.partnerId = str(listing["partnerId"])
                     
                     # Debug logging (dev mode only)
                     import os
