@@ -46,8 +46,8 @@ test("partner to public site to admin and back", async ({ browser, page, request
 
   await test.step("the partner sends a listing with a photograph", async () => {
     await page.goto("/partner/listings/new");
-    await expect(page.locator('[data-t="p-pending"]')).toHaveCount(0);
     await page.locator('[data-t="b-name"]').fill(name);
+    await expect(page.locator('[data-t="p-pending"]')).toHaveCount(0);
     await page.locator('[data-t="b-city"]').selectOption("Delhi");
     await page.locator('[data-t="b-loc"]').selectOption("+");
     await page.locator('[data-t="b-own"]').fill("Saket");
@@ -140,6 +140,7 @@ test("partner to public site to admin and back", async ({ browser, page, request
     await expect(page.getByText("You edited this listing")).toBeVisible();
     await expect.poll(onPublicSite).toBe(false);
     await page.goto(publicPath);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/); // the not-found page has arrived
     await expect(page.getByRole("heading", { level: 1, name })).toHaveCount(0);
   });
 

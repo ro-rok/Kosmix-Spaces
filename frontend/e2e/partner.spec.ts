@@ -18,6 +18,7 @@ test("a waiting account keeps a draft on this device, private to that account", 
   await expect(page).toHaveURL(/\/partner\/login/);
   await signInAsPartner(page, second);
   await page.goto("/partner/listings");
+  await expect(page.getByRole("heading", { name: "No listings yet." })).toBeVisible();
   await expect(page.getByText(name)).toHaveCount(0);
 });
 
@@ -40,6 +41,7 @@ test("a note from the team, then edit and resubmit, availability and removing a 
   await page.locator('[data-t="step-3"]').click();
   await page.locator('[data-t="b-submit"]').click();
   await expect(page).toHaveURL(new RegExp(`/partner/listings/${made.listingId}$`));
+  await expect(page.getByRole("heading", { level: 1, name: made.name })).toBeVisible();
   await expect(page.locator('[data-t="p-note"]')).toHaveCount(0);
 
   const saved = await (await request.get(`${API}/api/partner/listings/${made.listingId}`, { headers: auth(partner.token) })).json();
@@ -58,8 +60,10 @@ test("nothing is offered that the server cannot do", async ({ page, request }) =
   await signInAsPartner(page, partner);
   for (const path of ["/partner", "/partner/listings", `/partner/listings/${made.listingId}`]) {
     await page.goto(path);
-    await expect(page.locator("h1")).toBeVisible();
-    await expect(page.getByRole("button", { name: /delete|remove account|approve|practice/i })).toHaveCount(0);
+    // Wait for the listing itself: before it loads there are no buttons to find.
+    await expect(page.getByText(made.name).first()).toBeVisible();
+    // "Approved 1" is a filter, so approving is matched as a whole word.
+    await expect(page.getByRole("button", { name: /delete|remove account|\bapprove\b|practice/i })).toHaveCount(0);
   }
   await page.goto("/partner/analytics");
   await expect(page.getByText("Figures appear once people open a live listing.")).toBeVisible();
