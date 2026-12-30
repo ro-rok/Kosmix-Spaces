@@ -4,7 +4,7 @@ from typing import Optional, Dict, Any
 from bson import ObjectId
 from jose import JWTError, jwt
 import bcrypt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.core.config import get_settings
@@ -12,7 +12,16 @@ from app.core.errors import UnauthorizedError, ForbiddenError
 from app.db.mongodb import get_database
 
 settings = get_settings()
-security = HTTPBearer()
+
+
+class _Bearer(HTTPBearer):
+    """A missing or non-bearer header has always been 403 here; newer FastAPI says 401."""
+
+    def make_not_authenticated_error(self) -> HTTPException:
+        return HTTPException(status_code=403, detail="Not authenticated")
+
+
+security = _Bearer(scheme_name="HTTPBearer")
 
 
 def hash_password(password: str) -> str:

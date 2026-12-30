@@ -95,7 +95,9 @@ app = FastAPI(
     title="Kosmix Spaces API",
     description="Backend API for Kosmix Spaces premium workspace marketplace",
     version="2.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    # Bodies sent without a Content-Type are still read as JSON, as before
+    strict_content_type=False
 )
 
 # CORS middleware
@@ -141,7 +143,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         errors.append(error_dict)
     
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=422,
         content={
             "error": {
                 "code": "VALIDATION_ERROR",

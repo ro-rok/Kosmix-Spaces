@@ -273,7 +273,7 @@ async def get_time_series(
     end_date: Optional[datetime] = Query(None),
     partner_id: Optional[str] = Query(None),
     listing_id: Optional[str] = Query(None),
-    granularity: str = Query("day", regex="^(day|week|month)$")
+    granularity: str = Query("day", pattern="^(day|week|month)$")
 ):
     """
     Get time-series analytics data for charts.
