@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import List, Optional, Dict, Any, Literal
 from bson import ObjectId
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from app.models.common import TimestampMixin, PyObjectId
 
 
@@ -114,7 +114,7 @@ class BlogAnalytics(BaseModel):
 class BlogPost(TimestampMixin):
     """Main blog post model with comprehensive features."""
     blogId: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
-    authorId: PyObjectId  # Admin user ID
+    authorId: str = ""  # The admin account is "admin", not a database ID
     
     # Basic information
     title: str
@@ -156,6 +156,11 @@ class BlogPost(TimestampMixin):
     editorNotes: Optional[str] = None
     
     model_config = ConfigDict(populate_by_name=True)
+
+    @field_validator("authorId", mode="before")
+    @classmethod
+    def author_as_text(cls, value):
+        return "" if value is None else str(value)
 
     @property
     def is_published(self) -> bool:

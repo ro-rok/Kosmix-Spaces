@@ -1,9 +1,12 @@
 """Blog management router for super admin portal."""
+import logging
+import re
 from datetime import datetime, timedelta
 from typing import List, Optional, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File, Form
 from fastapi.responses import JSONResponse
 from bson import ObjectId
+from pydantic import ValidationError as PydanticValidationError
 
 from app.core.config import get_settings
 from app.core.security import require_admin
@@ -13,25 +16,26 @@ from app.models.blog import (
     BlogPost,
     BlogCreateRequest,
     BlogUpdateRequest,
-    BlogListResponse,
     BlogImage,
     BlogImageUploadResponse,
     BlogSEOUpdateRequest,
     BlogPublishRequest,
     WorkspaceSelectionOption,
 )
+from app.schemas.public_blog import PublicBlogPage, PublicBlogPost
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/blogs", tags=["Blog Management"])
 
 
 @router.get("/")
 async def list_blogs(
-    page: int = 1,
-    limit: int = 20,
+    page: int = Query(1, ge=1, le=10000),
+    limit: int = Query(20, ge=1, le=100),
     status_filter: Optional[str] = None,
     category: Optional[str] = None,
     tag: Optional[str] = None,
-    search: Optional[str] = None,
+    search: Optional[str] = Query(None, max_length=200),
     db=Depends(get_database),
     current_admin: Dict[str, Any] = Depends(require_admin),
 ):
@@ -46,9 +50,9 @@ async def list_blogs(
         filter_query["tags"] = tag
     if search:
         filter_query["$or"] = [
-            {"title": {"$regex": search, "$options": "i"}},
-            {"excerpt": {"$regex": search, "$options": "i"}},
-            {"tags": {"$regex": search, "$options": "i"}},
+            {"title": {"$regex": re.escape(search), "$options": "i"}},
+            {"excerpt": {"$regex": re.escape(search), "$options": "i"}},
+            {"tags": {"$regex": re.escape(search), "$options": "i"}},
         ]
 
     total = await db.blogs.count_documents(filter_query)
@@ -59,22 +63,16 @@ async def list_blogs(
 
     blogs = []
     async for doc in cursor:
-        blogs.append(_serialize_blog(doc))
+        blogs.append(_list_item(doc))
 
-    return BlogListResponse(
-        blogs=blogs,
-        total=total,
-        page=page,
-        limit=limit,
-        totalPages=total_pages,
-    )
+    return {"blogs": blogs, "total": total, "page": page, "limit": limit, "totalPages": total_pages}
 
 
 @router.get("/workspaces/search")
 async def search_workspaces_for_blog(
-    query: Optional[str] = None,
-    city: Optional[str] = None,
-    locality: Optional[str] = None,
+    query: Optional[str] = Query(None, max_length=200),
+    city: Optional[str] = Query(None, max_length=100),
+    locality: Optional[str] = Query(None, max_length=100),
     db=Depends(get_database),
     current_admin: Dict[str, Any] = Depends(require_admin),
 ):
@@ -83,14 +81,14 @@ async def search_workspaces_for_blog(
 
     if query:
         filter_query["$or"] = [
-            {"displayName": {"$regex": query, "$options": "i"}},
-            {"location.locality": {"$regex": query, "$options": "i"}},
-            {"location.city": {"$regex": query, "$options": "i"}},
+            {"displayName": {"$regex": re.escape(query), "$options": "i"}},
+            {"location.locality": {"$regex": re.escape(query), "$options": "i"}},
+            {"location.city": {"$regex": re.escape(query), "$options": "i"}},
         ]
     if city:
-        filter_query["location.city"] = {"$regex": city, "$options": "i"}
+        filter_query["location.city"] = {"$regex": re.escape(city), "$options": "i"}
     if locality:
-        filter_query["location.locality"] = {"$regex": locality, "$options": "i"}
+        filter_query["location.locality"] = {"$regex": re.escape(locality), "$options": "i"}
 
     cursor = db.premium_listings.find(filter_query).limit(50)
 
@@ -426,7 +424,9 @@ async def publish_blog(
 def _serialize_blog(doc: Dict[str, Any]) -> Dict[str, Any]:
     """Convert a MongoDB document to a JSON-serialisable dict."""
     doc = dict(doc)
-    doc["blogId"] = str(doc.pop("_id"))
+    # "_id" is what the list has always returned and "blogId" what every other
+    # route returns, so every response carries both
+    doc["_id"] = doc["blogId"] = str(doc["_id"])
     # authorId may be an ObjectId or a plain string
     if isinstance(doc.get("authorId"), ObjectId):
         doc["authorId"] = str(doc["authorId"])
@@ -437,6 +437,19 @@ def _serialize_blog(doc: Dict[str, Any]) -> Dict[str, Any]:
             ws["workspaceId"] = str(ws["workspaceId"])
 
     return doc
+
+
+def _list_item(doc: Dict[str, Any]) -> Dict[str, Any]:
+    """One row of the admin list, with defaults filled in for older posts."""
+    blog = _serialize_blog(doc)
+    try:
+        item = BlogPost(**blog).model_dump(by_alias=True, mode="json")
+    except PydanticValidationError:
+        # One badly formed post must not hide all the others
+        logger.warning("Blog %s does not match the model", blog["blogId"])
+        return blog
+    item["blogId"] = blog["blogId"]
+    return item
 
 
 async def _resolve_workspaces(db, workspace_ids: List[str]) -> List[Dict[str, Any]]:
@@ -490,17 +503,28 @@ from fastapi import APIRouter as _APIRouter
 public_router = _APIRouter(prefix="/blogs", tags=["Blog Public"])
 
 
-@public_router.get("/")
+def _visible_to_visitors() -> Dict[str, Any]:
+    """Published, and past its scheduled time if it was given one."""
+    return {
+        "status": "published",
+        "$and": [{"$or": [
+            {"scheduledFor": None},
+            {"scheduledFor": {"$lte": datetime.utcnow()}},
+        ]}],
+    }
+
+
+@public_router.get("/", response_model=PublicBlogPage, response_model_exclude_unset=True)
 async def public_list_blogs(
-    page: int = 1,
-    limit: int = 12,
+    page: int = Query(1, ge=1, le=10000),
+    limit: int = Query(12, ge=1, le=100),
     category: Optional[str] = None,
     tag: Optional[str] = None,
-    search: Optional[str] = None,
+    search: Optional[str] = Query(None, max_length=200),
     db=Depends(get_database),
 ):
     """List published blog posts for the public site."""
-    filter_query: Dict[str, Any] = {"status": "published"}
+    filter_query = _visible_to_visitors()
 
     if category:
         filter_query["categories"] = category
@@ -508,9 +532,9 @@ async def public_list_blogs(
         filter_query["tags"] = tag
     if search:
         filter_query["$or"] = [
-            {"title": {"$regex": search, "$options": "i"}},
-            {"excerpt": {"$regex": search, "$options": "i"}},
-            {"tags": {"$regex": search, "$options": "i"}},
+            {"title": {"$regex": re.escape(search), "$options": "i"}},
+            {"excerpt": {"$regex": re.escape(search), "$options": "i"}},
+            {"tags": {"$regex": re.escape(search), "$options": "i"}},
         ]
 
     total = await db.blogs.count_documents(filter_query)
@@ -545,7 +569,7 @@ async def public_list_blogs(
 async def public_blog_categories(db=Depends(get_database)):
     """Return all categories that have at least one published post."""
     pipeline = [
-        {"$match": {"status": "published"}},
+        {"$match": _visible_to_visitors()},
         {"$unwind": "$categories"},
         {"$group": {"_id": "$categories", "count": {"$sum": 1}}},
         {"$sort": {"count": -1}},
@@ -556,13 +580,13 @@ async def public_blog_categories(db=Depends(get_database)):
     return result
 
 
-@public_router.get("/{slug:path}")
+@public_router.get("/{slug:path}", response_model=PublicBlogPost, response_model_exclude_unset=True)
 async def public_get_blog(slug: str, db=Depends(get_database)):
     """Get a single published blog post by slug (e.g. /blog/my-post-title)."""
     # slug comes in without leading slash from the path param
     full_slug = f"/blog/{slug}" if not slug.startswith("/blog/") else slug
 
-    doc = await db.blogs.find_one({"slug": full_slug, "status": "published"})
+    doc = await db.blogs.find_one({"slug": full_slug, **_visible_to_visitors()})
     if not doc:
         raise HTTPException(status_code=404, detail="Blog post not found")
 

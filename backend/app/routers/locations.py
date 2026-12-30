@@ -7,9 +7,12 @@ from app.db.mongodb import get_database
 from app.services.location_service import LocationService
 from app.models.location import (
     LocalityRequest, LocalityApprovalRequest, LocalityStatus,
-    LocalitySearchResponse, LocalitiesByCityResponse, Locality, City
+    Locality, City
 )
 from app.core.security import get_current_partner, get_current_admin
+from app.schemas.public_location import (
+    PublicLocalitiesByCity, PublicLocality, PublicLocalitySearch
+)
 
 router = APIRouter(prefix="/api/locations", tags=["locations"])
 security = HTTPBearer()
@@ -28,41 +31,58 @@ async def get_cities():
     return cities
 
 
-@router.get("/localities", response_model=LocalitiesByCityResponse)
+@router.get("/localities", response_model=PublicLocalitiesByCity)
 async def get_localities(
     status: Optional[LocalityStatus] = Query(LocalityStatus.APPROVED, description="Filter by status")
 ):
-    """Get localities grouped by city."""
+    """Get approved localities grouped by city."""
     db = get_database()
     location_service = LocationService(db)
     
     # Initialize default data if needed
     await location_service.initialize_default_data()
     
-    response = await location_service.get_localities_by_city(status=status)
-    return response
+    response = await location_service.get_localities_by_city(status=LocalityStatus.APPROVED)
+    # Visitors only ever see approved localities
+    if status not in (None, LocalityStatus.APPROVED):
+        return PublicLocalitiesByCity(by_city={}, flat=[], cities=response.cities)
+
+    def public(localities):
+        return [PublicLocality(**locality.model_dump()) for locality in localities]
+
+    return PublicLocalitiesByCity(
+        by_city={city_id: public(items) for city_id, items in response.by_city.items()},
+        flat=public(response.flat),
+        cities=response.cities,
+    )
 
 
-@router.get("/localities/search", response_model=LocalitySearchResponse)
+@router.get("/localities/search", response_model=PublicLocalitySearch)
 async def search_localities(
     query: Optional[str] = Query(None, description="Search query for locality name"),
     city_id: Optional[str] = Query(None, description="Filter by city ID"),
     status: Optional[LocalityStatus] = Query(None, description="Filter by status"),
-    page: int = Query(1, ge=1, description="Page number"),
+    page: int = Query(1, ge=1, le=10000, description="Page number"),
     page_size: int = Query(50, ge=1, le=100, description="Page size")
 ):
-    """Search localities with filters."""
+    """Search approved localities."""
+    if status not in (None, LocalityStatus.APPROVED):
+        return PublicLocalitySearch(localities=[], totalCount=0, approvedCount=0)
     db = get_database()
     location_service = LocationService(db)
     
     response = await location_service.search_localities(
         query=query,
         city_id=city_id,
-        status=status,
+        status=LocalityStatus.APPROVED,
         page=page,
         page_size=page_size
     )
-    return response
+    return PublicLocalitySearch(
+        localities=[PublicLocality(**item.model_dump()) for item in response.localities],
+        totalCount=response.totalCount,
+        approvedCount=response.approvedCount,
+    )
 
 
 @router.post("/localities", response_model=Locality)

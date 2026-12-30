@@ -227,7 +227,8 @@ async def get_related_listings(slug: str, limit: int = Query(6, ge=1, le=12)):
     
     # Find current listing
     listing = await find_listing_by_slug(slug)
-    if not listing:
+    if (not listing or not listing.get("isPublished")
+            or listing.get("verificationStatus") != "APPROVED_VERIFIED"):
         raise NotFoundError("Listing", slug)
     
     locality = listing.get("location", {}).get("locality")
@@ -393,7 +394,7 @@ async def get_search_suggestions(
     
     # Get locality suggestions
     locality_suggestions = []
-    localities = await get_localities()
+    localities = (await get_localities())["localities"]
     
     for locality in localities:
         if query.lower() in locality["name"].lower():
@@ -411,7 +412,7 @@ async def get_search_suggestions(
             "verificationStatus": "APPROVED_VERIFIED",
             "$text": {"$search": query}
         },
-        {"displayName": 1, "location.locality": 1}
+        {"displayName": 1, "location.locality": 1, "slugData.slug": 1}
     ).limit(5)
     
     async for listing in cursor:

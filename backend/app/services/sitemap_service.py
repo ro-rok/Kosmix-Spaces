@@ -140,8 +140,12 @@ async def generate_sitemap_xml() -> str:
     
     # The blog index and every published article
     blogs = await db.blogs.find(
-        {'status': 'published'}, {'slug': 1, 'updatedAt': 1}
+        {'status': 'published'}, {'slug': 1, 'updatedAt': 1, 'scheduledFor': 1}
     ).to_list(length=None)
+    # A post scheduled for later is not public yet
+    now = datetime.utcnow()
+    blogs = [blog for blog in blogs
+             if not blog.get('scheduledFor') or blog['scheduledFor'] <= now]
     
     for blog in [{'slug': '/blog'}] + blogs:
         if not blog.get('slug'):
