@@ -5,7 +5,8 @@ is stopped when the tests end. Each test starts with an empty database. Nothing 
 writes any other database, and every value below is made up.
 
 `mongod` is taken from $MONGOD_BIN, then PATH, then the download cache used by
-mongodb-memory-server. Without one, these tests are skipped with a message.
+mongodb-memory-server. Without one, these tests are skipped with a message, or fail
+when REQUIRE_MONGOD is set.
 """
 import asyncio
 import os
@@ -55,7 +56,9 @@ def _free_port():
 def mongo_url(tmp_path_factory):
     binary = _find_mongod()
     if not binary:
-        pytest.skip("No mongod found. Set MONGOD_BIN to run the integration tests.")
+        # A release run sets REQUIRE_MONGOD so that a missing server fails instead of skipping
+        stop = pytest.fail if os.environ.get("REQUIRE_MONGOD") else pytest.skip
+        stop("No mongod found. Set MONGOD_BIN to run the integration tests.")
     port = _free_port()
     process = subprocess.Popen(
         [binary, "--dbpath", str(tmp_path_factory.mktemp("mongo")), "--port", str(port),

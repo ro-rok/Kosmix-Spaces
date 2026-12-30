@@ -113,7 +113,7 @@ Production-grade FastAPI backend for the Kosmix Spaces workspace marketplace.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `APP_ENV` | Environment (dev/prod) | `dev` |
+| `APP_ENV` | Environment (dev/prod). Set `dev` for local debugging | `prod` |
 | `API_HOST` | API host | `0.0.0.0` |
 | `API_PORT` | API port | `8000` |
 | `MONGODB_URI` | MongoDB connection string | `mongodb://localhost:27017` |

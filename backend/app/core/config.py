@@ -8,7 +8,8 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
     
     # App
-    APP_ENV: str = "dev"
+    # Unset means production: local work sets APP_ENV=dev or DEBUG=true
+    APP_ENV: str = "prod"
     API_HOST: str = "0.0.0.0"
     API_PORT: int = 8000
     
@@ -31,7 +32,7 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:3000"
     
     # Debug
-    DEBUG: bool = True
+    DEBUG: bool = False
     
     # Admin (for MVP - single admin user)
     ADMIN_EMAIL: str = "admin@kosmix.com"

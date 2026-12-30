@@ -24,29 +24,30 @@ class _Bearer(HTTPBearer):
 security = _Bearer(scheme_name="HTTPBearer")
 
 
+# bcrypt reads only the first 72 bytes of a password
+BCRYPT_MAX_BYTES = 72
+PASSWORD_TOO_LONG = (
+    "Password is too long: use at most 72 bytes "
+    "(accented letters and emoji count as more than one).")
+
+
 def hash_password(password: str) -> str:
-    """Hash a password using bcrypt."""
-    try:
-        # Convert to bytes and hash
-        password_bytes = password.encode('utf-8')
-        # Bcrypt has a 72-byte limit
-        if len(password_bytes) > 72:
-            password_bytes = password_bytes[:72]
-        hashed = bcrypt.hashpw(password_bytes, bcrypt.gensalt())
-        return hashed.decode('utf-8')
-    except Exception as e:
-        print(f"Error hashing password: {e}")
-        raise ValueError(f"Password hashing failed: {e}")
+    """Hash a new password. One that bcrypt would cut short is refused."""
+    password_bytes = password.encode('utf-8')
+    if len(password_bytes) > BCRYPT_MAX_BYTES:
+        raise ValueError(PASSWORD_TOO_LONG)
+    return bcrypt.hashpw(password_bytes, bcrypt.gensalt()).decode('utf-8')
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a password against a hash."""
+    """Verify a password against a hash.
+
+    Accounts created before long passwords were refused were hashed from the first
+    72 bytes, so the same cut is made here and they can still sign in.
+    """
     try:
-        password_bytes = plain_password.encode('utf-8')
-        if len(password_bytes) > 72:
-            password_bytes = password_bytes[:72]
-        hashed_bytes = hashed_password.encode('utf-8')
-        return bcrypt.checkpw(password_bytes, hashed_bytes)
+        password_bytes = plain_password.encode('utf-8')[:BCRYPT_MAX_BYTES]
+        return bcrypt.checkpw(password_bytes, hashed_password.encode('utf-8'))
     except Exception:
         return False
 

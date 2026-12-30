@@ -143,8 +143,8 @@ async def get_design_system_for_user(
         user_prefs = await get_user_design_preferences(user_id, user_type)
     
     return {
-        "config": config.model_dump(),
-        "userPreferences": user_prefs.model_dump() if user_prefs else None,
+        "config": config.model_dump(exclude={"id"}),
+        "userPreferences": user_prefs.model_dump(exclude={"id"}) if user_prefs else None,
         "timestamp": datetime.utcnow().isoformat()
     }
 
@@ -330,7 +330,7 @@ async def export_design_system_config() -> Dict[str, Any]:
     popular_prefs = await get_popular_design_preferences()
     
     return {
-        "config": config.model_dump(),
+        "config": config.model_dump(exclude={"id"}),
         "metrics": metrics.model_dump(),
         "popularPreferences": popular_prefs,
         "exportedAt": datetime.utcnow().isoformat(),

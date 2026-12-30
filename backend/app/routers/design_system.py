@@ -1,6 +1,7 @@
 """Design system configuration API routes."""
 from typing import Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.responses import JSONResponse
 
 from app.models.design_system import (
@@ -22,20 +23,54 @@ from app.services.design_system_service import (
     import_design_system_config,
     reset_design_system_to_defaults
 )
-from app.core.errors import AppError
-from app.core.security import require_admin
+from app.core.errors import AppError, ForbiddenError
+from app.core.security import get_current_user, require_admin
 
 router = APIRouter()
+
+_optional_bearer = HTTPBearer(auto_error=False)
+
+
+def _account(user: Dict[str, Any]) -> tuple[str, str]:
+    """Whose preferences a token may reach: (id, account type)."""
+    if user.get("role") == "ADMIN" and user.get("adminId"):
+        return str(user["adminId"]), "admin"
+    if user.get("role") == "PARTNER" and user.get("partnerId"):
+        return str(user["partnerId"]), "partner"
+    raise ForbiddenError("Sign in to use saved preferences")
+
+
+async def preference_owner(
+    user_id: str, current_user: Dict[str, Any] = Depends(get_current_user)
+) -> str:
+    """The signed-in account must be the one named in the address. Returns its type."""
+    own_id, account_type = _account(current_user)
+    if user_id != own_id:
+        raise ForbiddenError("These preferences belong to another account")
+    return account_type
+
+
+async def signed_in_account(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_optional_bearer),
+) -> Optional[tuple[str, str]]:
+    """The caller's account, or None. A bad token reads the same as no token."""
+    if not credentials:
+        return None
+    try:
+        return _account(await get_current_user(credentials))
+    except AppError:
+        return None
 
 
 @router.get("/config")
 async def get_design_config(
     user_id: Optional[str] = None,
-    user_type: str = "anonymous"
+    account: Optional[tuple[str, str]] = Depends(signed_in_account),
 ):
-    """Get design system configuration for a user."""
+    """Get design system configuration. Saved preferences are only returned to their owner."""
     try:
-        config_data = await get_design_system_for_user(user_id, user_type)
+        own = account if account and account[0] == user_id else (None, "anonymous")
+        config_data = await get_design_system_for_user(*own)
         
         return {
             "success": True,
@@ -75,7 +110,7 @@ async def update_design_config(
 @router.get("/preferences/{user_id}")
 async def get_user_preferences(
     user_id: str,
-    user_type: str = "anonymous"
+    user_type: str = Depends(preference_owner),
 ):
     """Get user-specific design preferences."""
     try:
@@ -83,7 +118,7 @@ async def get_user_preferences(
         
         return {
             "success": True,
-            "data": preferences.model_dump() if preferences else None
+            "data": preferences.model_dump(exclude={"id"}) if preferences else None
         }
     except Exception as e:
         raise HTTPException(
@@ -96,7 +131,7 @@ async def get_user_preferences(
 async def update_user_preferences(
     user_id: str,
     updates: UserPreferencesUpdate,
-    user_type: str = "anonymous"
+    user_type: str = Depends(preference_owner),
 ):
     """Update user design preferences."""
     try:
@@ -115,9 +150,11 @@ async def update_user_preferences(
         
         return {
             "success": True,
-            "data": preferences.model_dump(),
+            "data": preferences.model_dump(exclude={"id"}),
             "message": "User preferences updated successfully"
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
