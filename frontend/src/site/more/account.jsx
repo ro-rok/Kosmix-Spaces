@@ -1,0 +1,3 @@
+/* "Sign in" in the header and menu. Once signed in it leads to the partner area instead. */
+import React from 'react';import {A,useLoc} from '../shared/core.jsx';import {useAuth} from '@/contexts/AuthContext';
+export const Acct=({menu})=>{const{user}=useAuth(),{path}=useLoc();const s=user?.role==='partner';return<A to={s?'/partner':'/partner/login'} k={menu?'macct':'acct'} className={menu?'btn ghost':'acct'} data-t={menu?'nav-account-m':'nav-account'} aria-current={path==='/partner'||path.startsWith('/partner/')?'page':undefined}>{s?menu?'Your workspace':'My workspace':menu?'Partner sign in':'Sign in'}</A>};

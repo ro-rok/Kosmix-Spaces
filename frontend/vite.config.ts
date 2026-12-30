@@ -39,18 +39,10 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks: {
-            // Vendor chunks
-            'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-            'ui-vendor': ['@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu', '@radix-ui/react-select'],
-            'query-vendor': ['@tanstack/react-query'],
-            
-            // Animation libraries chunk
-            'animation-vendor': ['lenis', 'framer-motion', 'gsap'],
-            
-            // Performance chunk
-            'performance': ['./src/lib/performance', './src/lib/image-compression']
-          }
-        }
+            "react-vendor": ["react", "react-dom", "react-router-dom"],
+            "query-vendor": ["@tanstack/react-query"],
+          },
+        },
       },
       // Optimize chunk size warnings
       chunkSizeWarningLimit: 1000,
@@ -70,10 +62,6 @@ export default defineConfig(({ mode }) => {
         '@tanstack/react-query',
         'sonner',
         'lucide-react',
-        // Animation libraries
-        'lenis',
-        'framer-motion',
-        'gsap'
       ],
       exclude: ['@vite/client', '@vite/env']
     },

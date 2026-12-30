@@ -1,0 +1,515 @@
+{
+"at9dnznpqb6mn3jxmchf": {
+"cap": "Timber screen, patterned floor, tall dark windows",
+"code": "08-2",
+"flag": "render",
+"kind": "lounge",
+"x": 0.242,
+"y": 0.471
+},
+"az2ry7r7oyxnaogwrfkf": {
+"cap": "Red armchairs under a timber canopy, moss wall",
+"code": "14-3",
+"kind": "lounge",
+"lead": true,
+"x": 0.083,
+"y": 0.417
+},
+"b9afu8hcnxiyuojzxblb": {
+"cap": "Meeting table, timber panel, football lettering",
+"code": "05-7",
+"kind": "meeting",
+"x": 0.233,
+"y": 0.179
+},
+"bmcdbwceru75tnai9mqm": {
+"cap": "A large floor of green-panelled workstations",
+"code": "15-1",
+"kind": "desks",
+"x": 0.458,
+"y": 0.706
+},
+"bvwgrz8dktddhvv5cavx": {
+"cap": "Yellow chairs, a blue door, a perforated ceiling",
+"code": "09-6",
+"kind": "meeting",
+"x": 0.525,
+"y": 0.569
+},
+"d5vymptlaubnutsobvuk": {
+"cap": "A teal wall of hand lettering beside a long bench",
+"code": "14-7",
+"kind": "desks",
+"x": 0.217,
+"y": 0.678
+},
+"d8bhvvov5yefxjtgfzne": {
+"cap": "Open floor, tan chairs, a planted divider at the back",
+"code": "03-5",
+"kind": "desks",
+"x": 0.55,
+"y": 0.887
+},
+"dqegnavbutst3p8w3tbv": {
+"cap": "Round table, patchwork chairs, football pitch mural",
+"code": "05-8",
+"kind": "meeting",
+"x": 0.9,
+"y": 0.662
+},
+"drkxzcvfkbzgegxbbmr1": {
+"cap": "Timber table, red pendant lamps, curved glass",
+"code": "03-6",
+"kind": "meeting",
+"x": 0.433,
+"y": 0.815
+},
+"dvv4d5zf6d5paj9clbfh": {
+"cap": "Long timber table. The skyline is a wall mural",
+"code": "14-8",
+"kind": "meeting",
+"x": 0.883,
+"y": 0.744
+},
+"dzukt4awez9ltz54d1kp": {
+"cap": "Long white benches, grey screens, green carpet tiles",
+"code": "01-1",
+"kind": "desks",
+"x": 0.62,
+"y": 0.3
+},
+"e1txc0daa904g5ozw7ut": {
+"cap": "White meeting table with a screen on the wall",
+"code": "08-3",
+"flag": "render",
+"kind": "meeting",
+"x": 0.25,
+"y": 0.38
+},
+"ebkg4z3e9ld0a0xengzt": {
+"cap": "Open room, striped mural, trees beyond the windows",
+"code": "04-3",
+"kind": "desks",
+"x": 0.62,
+"y": 0.93
+},
+"eg9euex07q6rxurbx1o8": {
+"cap": "White cabin with black chairs and a shared table",
+"code": "02-2",
+"kind": "cabin",
+"x": 0.3,
+"y": 0.25
+},
+"fbgfxb1rhvns0aec9xin": {
+"cap": "Orange benches under a dark ceiling",
+"code": "17-3",
+"kind": "desks",
+"x": 0.65,
+"y": 0.6
+},
+"fp1xp8p3ogmfutua7pay": {
+"cap": "Green chairs at a timber table, green panelled wall",
+"code": "04-6",
+"kind": "meeting",
+"x": 0.617,
+"y": 0.667
+},
+"g8xb4msniszarivonu9k": {
+"cap": "Tan chairs, a blue door, a window to the next building",
+"code": "09-1",
+"kind": "meeting",
+"x": 0.05,
+"y": 0.667
+},
+"gbnornenashunhjrbsgi": {
+"cap": "The long meeting table from the corner",
+"code": "06-6",
+"kind": "meeting",
+"x": 0.15,
+"y": 0.35
+},
+"ggpzldbdriccxlkvxmsq": {
+"cap": "Rooftop terrace at dusk with coloured chairs",
+"code": "17-5",
+"kind": "terrace",
+"lead": true,
+"x": 0.542,
+"y": 0.889
+},
+"gk9hmzmdp6bmhvqwganq": {
+"cap": "Shared benches beside a blue blind, balloons on the glass",
+"code": "10-1",
+"flag": "party",
+"kind": "desks",
+"x": 0.783,
+"y": 0.6
+},
+"gmr2y1yrjy4qokm6hnde": {
+"cap": "Timber table behind a glass wall, palm at the door",
+"code": "01-4",
+"kind": "meeting",
+"lead": true,
+"x": 0.442,
+"y": 0.969
+},
+"iyyxxnnfkrobu0vpvovi": {
+"cap": "Table tennis under timber slats, red doors behind",
+"code": "03-2",
+"kind": "lounge",
+"x": 0.9,
+"y": 0.593
+},
+"jhhvcnoqfxkxqb3ttzge": {
+"cap": "Reception desk beside a mural of painted profiles",
+"code": "04-2",
+"kind": "reception",
+"x": 0.617,
+"y": 0.778
+},
+"jimhypeodagdukrq3dsm": {
+"cap": "White room, internal window, palm, daylight from the right",
+"code": "04-1",
+"kind": "desks",
+"x": 0.06,
+"y": 0.22
+},
+"jjrz4tlpheok0trc0sk4": {
+"cap": "A planter at the end of a run of desks",
+"code": "14-2",
+"kind": "desks",
+"x": 0.542,
+"y": 0.794
+},
+"jsc52m11okc8wqx1sona": {
+"cap": "Leather chairs, timber table, a red map of the world",
+"code": "17-4",
+"kind": "meeting",
+"x": 0.808,
+"y": 0.278
+},
+"kgbvbxaldkizw2msmsct": {
+"cap": "An open floor with people at work",
+"code": "06-4",
+"flag": "people",
+"kind": "desks",
+"x": 0.067,
+"y": 0.512
+},
+"kpxnnvkaynk9ljqhccch": {
+"cap": "Two runs of desks, striped walls, an orange door",
+"code": "02-1",
+"kind": "desks",
+"x": 0.43,
+"y": 0.5
+},
+"kqhdmqmewog1xhboqkid": {
+"cap": "Pale benches and grey chairs in an open room",
+"code": "11-1",
+"kind": "desks",
+"x": 0.5,
+"y": 0.86
+},
+"lge6nhgovzvbxhkaypmk": {
+"cap": "Cafeteria with red tables and a perforated ceiling",
+"code": "09-4",
+"kind": "cafe",
+"x": 0.225,
+"y": 0.647
+},
+"lpdwivbqhqslrwbklcdu": {
+"cap": "Small glass meeting room with a timber table",
+"code": "15-3",
+"kind": "meeting",
+"x": 0.517,
+"y": 0.525
+},
+"ly8ynsp4paxifshr3wz5": {
+"cap": "Lockers in pale and dark timber, keys in the doors",
+"code": "05-3",
+"kind": "detail",
+"x": 0.817,
+"y": 0.244
+},
+"m9em22jrfvbh7kunzerk": {
+"cap": "Boardroom table under a recessed ceiling",
+"code": "02-3",
+"kind": "meeting",
+"x": 0.775,
+"y": 0.938
+},
+"mcquxr0camaaim1bbwxt": {
+"cap": "Orange chairs at a timber table. The skyline is a mural",
+"code": "14-9",
+"kind": "meeting",
+"x": 0.6,
+"y": 0.8
+},
+"mdwoblxpoghjhztwws0k": {
+"cap": "A red telephone box beside the desks",
+"code": "14-4",
+"kind": "detail",
+"x": 0.183,
+"y": 0.867
+},
+"mosyky4czc2to75he2ab": {
+"cap": "Two studded armchairs by the windows, one blue column",
+"code": "03-1",
+"kind": "lounge",
+"lead": true,
+"x": 0.642,
+"y": 0.206
+},
+"ns2goqxrn9zkez7ymhmv": {
+"cap": "Planters along white benches, red columns",
+"code": "05-5",
+"kind": "desks",
+"lead": true,
+"x": 0.9,
+"y": 0.045
+},
+"oatkzomf6baggrojpkj4": {
+"cap": "Small meeting room with a red arch and a city mural",
+"code": "03-4",
+"kind": "meeting",
+"x": 0.917,
+"y": 0.358
+},
+"on8rycju7gaijmeaxttr": {
+"cap": "Café at a busy hour, blue chairs, patterned tiles",
+"code": "06-7",
+"flag": "people",
+"kind": "cafe",
+"x": 0.792,
+"y": 0.838
+},
+"oxukxxll8szhxmynnty1": {
+"cap": "White reception desk under a band of greenery",
+"code": "09-5",
+"kind": "reception",
+"lead": true,
+"x": 0.742,
+"y": 0.2
+},
+"oytyaup94fkgr5keh1zv": {
+"cap": "Single desks with glass dividers, pale stone-look floor",
+"code": "02-5",
+"kind": "desks",
+"x": 0.6,
+"y": 0.8
+},
+"pcsnkd90s2hhhu36vwb9": {
+"cap": "Long lounge, globe lamps, pink and red armchairs",
+"code": "11-3",
+"kind": "lounge",
+"lead": true,
+"x": 0.115,
+"y": 0.5
+},
+"pzjsmqn7dae26nejbumt": {
+"cap": "Narrow cabin, facing desks, woven pendant lamps",
+"code": "06-1",
+"kind": "cabin",
+"x": 0.892,
+"y": 0.108
+},
+"q1ehtuufsbcyhdkv3zki": {
+"cap": "Long table, ring lights, gold-lined wall",
+"code": "06-5",
+"kind": "meeting",
+"x": 0.958,
+"y": 0.438
+},
+"r5pocc16pagb2sittol9": {
+"cap": "Long white benches on a dark carpet",
+"code": "09-3",
+"kind": "desks",
+"x": 0.7,
+"y": 0.25
+},
+"skbdanuloh5dq6aj8pja": {
+"cap": "Black steel, palms and people at shared benches",
+"code": "18-2",
+"flag": "people",
+"kind": "desks",
+"lead": true,
+"x": 0.175,
+"y": 0.511
+},
+"spavkrulkstplt6c34fu": {
+"cap": "Red, black and white ceiling tiles over long benches",
+"code": "09-2",
+"kind": "desks",
+"x": 0.525,
+"y": 0.044
+},
+"sqi50n7yvjy5cdreusoj": {
+"cap": "Dark table with timber chairs, door panel in front",
+"code": "11-2",
+"kind": "meeting",
+"x": 0.408,
+"y": 0.636
+},
+"t3m1oesxrof9owrqarcd": {
+"cap": "White tables, tan chairs, a timber floor",
+"code": "05-4",
+"kind": "desks",
+"x": 0.058,
+"y": 0.8
+},
+"tgn6xtqhujkpj9vjm0pg": {
+"cap": "Planters and white benches, some chairs still wrapped",
+"code": "05-6",
+"flag": "wrapped",
+"kind": "desks",
+"x": 0.65,
+"y": 0.382
+},
+"tnp1g9lvut5siwhbulu5": {
+"cap": "Open floor with a painted ribbon mural and red signs",
+"code": "14-5",
+"kind": "desks",
+"x": 0.62,
+"y": 0.36
+},
+"tubhxgxalbiu7oc4yv5x": {
+"cap": "Corner café, patterned tiles, yellow table legs",
+"code": "06-8",
+"flag": "people",
+"kind": "cafe",
+"lead": true,
+"x": 0.125,
+"y": 0.713
+},
+"uttbkaviifhjenwc8rsi": {
+"cap": "Cabin with blue carpet tiles and two windows",
+"code": "06-2",
+"kind": "cabin",
+"x": 0.575,
+"y": 0.9
+},
+"v275qgrgh3vlfmjf56q4": {
+"cap": "Skylit atrium, sweeping stair, teal and olive chairs",
+"code": "02-7",
+"kind": "event",
+"lead": true,
+"x": 0.86,
+"y": 0.735
+},
+"v3u99s4mtn6sg7wsupdb": {
+"cap": "Benches, white planters, a strip of blue carpet",
+"code": "14-1",
+"kind": "desks",
+"x": 0.092,
+"y": 0.733
+},
+"viffyy7r9dzhsisy1pvp": {
+"cap": "White benches by the blinds, green tiles in a grey carpet",
+"code": "01-2",
+"kind": "desks",
+"x": 0.9,
+"y": 0.42
+},
+"vrb5tedbr0fdugo4lrz8": {
+"cap": "Desk and two chairs by a timber-framed window",
+"code": "06-3",
+"kind": "cabin",
+"x": 0.75,
+"y": 0.3
+},
+"w2eqghblgkf504o43g2g": {
+"cap": "From the timber lobby into the glass meeting room",
+"code": "01-5",
+"kind": "meeting",
+"x": 0.575,
+"y": 0.931
+},
+"wb2adjmhvukketz4qctt": {
+"cap": "Small cabin with a man seated at the desk",
+"code": "05-2",
+"flag": "people",
+"kind": "cabin",
+"x": 0.467,
+"y": 0.344
+},
+"wsjje0vwwvxuxs9esvmc": {
+"cap": "White tables under exposed ducts and red pipes",
+"code": "16-1",
+"kind": "desks",
+"x": 0.45,
+"y": 0.6
+},
+"wxthmjyur2v0ccciu65a": {
+"cap": "Benches, glass cabins and a blue blind, balloons up",
+"code": "10-2",
+"flag": "party",
+"kind": "desks",
+"x": 0.675,
+"y": 0.556
+},
+"xniqct7zzjytezfajwrw": {
+"cap": "Two facing runs of desks with tan and black chairs",
+"code": "05-1",
+"kind": "desks",
+"x": 0.833,
+"y": 0.044
+},
+"xttyudpomu23kepncdku": {
+"cap": "Boardroom under a wave of timber slats",
+"code": "10-3",
+"kind": "meeting",
+"lead": true,
+"x": 0.933,
+"y": 0.706
+},
+"y0acmyefxtfcr8dxmgfa": {
+"cap": "Window cabin, mesh chairs, an orange wall panel",
+"code": "17-1",
+"kind": "cabin",
+"x": 0.817,
+"y": 0.481
+},
+"yj09uaop0csulpxnkwcr": {
+"cap": "Rows of mesh chairs seen through glass",
+"code": "03-3",
+"kind": "desks",
+"x": 0.125,
+"y": 0.519
+},
+"yoq02l4ovk6aswgfwufq": {
+"cap": "Facing desks and a glazed cabin at the end",
+"code": "08-1",
+"flag": "render",
+"kind": "desks",
+"x": 0.2,
+"y": 0.4
+},
+"zcpessf0kote1ad3ly3y": {
+"cap": "Dark carpet, concrete columns, plants in white pots",
+"code": "14-6",
+"kind": "desks",
+"x": 0.883,
+"y": 0.744
+},
+"zdhzicg0defclag1sgmn": {
+"cap": "White bench with yellow and blue screens",
+"code": "07-2",
+"kind": "desks",
+"x": 0.325,
+"y": 0.537
+},
+"zgxwjsdm6lnm57cmdn52": {
+"cap": "Cabin table for four on a dark carpet",
+"code": "18-1",
+"kind": "cabin",
+"x": 0.3,
+"y": 0.25
+},
+"zqdyarnpuo4mhjrwhpab": {
+"cap": "Café tables, orange chairs, a long teal bench",
+"code": "04-4",
+"kind": "cafe",
+"lead": true,
+"x": 0.617,
+"y": 0.622
+}
+}

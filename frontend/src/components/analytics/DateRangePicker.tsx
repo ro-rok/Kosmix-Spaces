@@ -81,7 +81,7 @@ export function DateRangePicker({
                   mode="single"
                   selected={customStart}
                   onSelect={setCustomStart}
-                  initialFocus
+                  autoFocus
                 />
               </div>
               <div className="space-y-2">

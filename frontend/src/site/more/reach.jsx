@@ -1,0 +1,7 @@
+/* WhatsApp, phone and email. Each opens the visitor's own app with a message ready. Nothing goes out until they press send there. */
+import React from 'react';import {CONTACT} from '../shared/content.js';import {say} from '../shared/core.jsx';
+const num=CONTACT.phone.replace(/\D/g,'');
+export const waUrl=t=>`https://wa.me/${num}${t?'?text='+encodeURIComponent(t):''}`;export const telUrl='tel:+'+num;export const mailUrl=(t,s='Kosmix Spaces enquiry')=>`mailto:${CONTACT.email}?subject=${encodeURIComponent(s)}${t?'&body='+encodeURIComponent(t):''}`;
+export const Wa=({text,children='WhatsApp',...r})=><a href={waUrl(text)} target="_blank" rel="noreferrer noopener" data-t="wa" {...r}>{children}<span className="vh"> (opens WhatsApp)</span></a>;
+export const Reach=({text,subject,big,k=''})=><ul className={big?'reach big':'reach'}><li><Wa text={text} data-k={'wa'+k}>WhatsApp{big&&<small>{CONTACT.phone}</small>}</Wa></li><li><a href={telUrl} data-t="call" data-k={'ca'+k}>Call{big&&<small>{CONTACT.phone}</small>}</a></li><li><a href={mailUrl(text,subject)} data-t="mail" data-k={'ma'+k}>Email{big&&<small>{CONTACT.email}</small>}</a></li></ul>;
+export const Share=({title,...r})=><button className="lnk" data-t="share" onClick={async()=>{const url=location.origin+location.pathname;if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title,url})}catch{}return}navigator.clipboard?.writeText(url).then(()=>say('Link copied.'),()=>say('Copying is blocked in this browser. Copy the address bar instead.'))}} {...r}>Share</button>;

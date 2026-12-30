@@ -32,7 +32,8 @@ async function apiRequest<T>(
   endpoint: string, 
   options: RequestInit = {},
   cacheKey?: string,
-  cacheTTL?: number
+  cacheTTL?: number,
+  onResponse?: (response: Response) => void
 ): Promise<T> {
   // Check cache first for GET requests
   if (cacheKey && (!options.method || options.method === 'GET')) {
@@ -67,6 +68,7 @@ async function apiRequest<T>(
   
   try {
     const response = await fetch(url, requestOptions);
+    onResponse?.(response);
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
@@ -88,7 +90,7 @@ async function apiRequest<T>(
       // Handle authentication errors (401)
       if (response.status === 401) {
         errorCode = "UNAUTHORIZED";
-        errorMessage = "Authentication required or session expired";
+        errorMessage = error?.message || errorData.detail || "Authentication required or session expired";
         // Clear invalid token
         localStorage.removeItem("kosmix_auth_token");
         setAuthToken(null);
@@ -97,13 +99,13 @@ async function apiRequest<T>(
       // Handle authorization errors (403)
       if (response.status === 403) {
         errorCode = "FORBIDDEN";
-        errorMessage = "Access denied - insufficient permissions";
+        errorMessage = error?.message || errorData.detail || "Access denied - insufficient permissions";
       }
       
       // Handle not found errors (404)
       if (response.status === 404) {
         errorCode = "NOT_FOUND";
-        errorMessage = "Resource not found";
+        errorMessage = error?.message || errorData.detail || "Resource not found";
       }
       
       throw new ApiError(response.status, errorMessage, errorCode, errorDetails);
@@ -131,6 +133,33 @@ async function apiRequest<T>(
 }
 
 // Enhanced API client with comprehensive endpoint mapping
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+/** A list endpoint that returns a plain array and puts its totals in X-Total-* headers. */
+async function apiPage<T>(endpoint: string, params: Record<string, unknown>): Promise<Page<T>> {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) query.append(key, String(value));
+  });
+  let headers: Headers | undefined;
+  const items = await apiRequest<T[]>(`${endpoint}?${query}`, {}, undefined, undefined, r => { headers = r.headers; });
+  const count = (name: string, fallback: number) => {
+    const value = Number(headers?.get(name) ?? NaN);
+    return Number.isFinite(value) ? value : fallback;
+  };
+  return {
+    items,
+    total: count("X-Total-Count", items.length),
+    page: count("X-Page", 1),
+    totalPages: count("X-Total-Pages", 1),
+  };
+}
+
 export const api = {
   // Authentication endpoints
   auth: {
@@ -220,7 +249,7 @@ export const api = {
       privateOffice?: boolean;
       verifiedOnly?: boolean;
       amenities?: string[];
-      sort?: "best_match" | "most_enquired" | "budget_low";
+      sort?: "best_match" | "recommended" | "most_enquired" | "budget_low";
       page?: number;
       pageSize?: number;
     } = {}) => {
@@ -329,7 +358,7 @@ export const api = {
       const sp = new URLSearchParams();
       Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== "") sp.append(k, String(v)); });
       return apiRequest<{ blogs: any[]; total: number; page: number; limit: number; totalPages: number }>(
-        `/public/blogs?${sp}`
+        `/public/blogs/?${sp}`
       );
     },
     getCategories: () => apiRequest<{ name: string; count: number }[]>("/public/blogs/categories"),
@@ -440,6 +469,13 @@ export const api = {
         method: "DELETE",
       }),
 
+    // Remove a saved photo from one offering of a listing
+    deleteListingPhoto: (listingId: string, offeringType: string, publicId: string) =>
+      apiRequest<{ ok: boolean }>(
+        `/partner/listings/${listingId}/offerings/${offeringType}/photos/${encodeURIComponent(publicId)}`,
+        { method: "DELETE" },
+      ),
+
     // Add new locality
     addLocality: (data: {
       name: string;
@@ -467,7 +503,7 @@ export const api = {
         rejected: number;
         totalViews: number;
         totalEnquiries: number;
-      }>("/partner/listings/stats", {}, "partner-listings-stats", 300000),
+      }>("/partner/listings/stats"),
 
     // Update listing availability status
     updateAvailability: (listingId: string, availabilityStatus: string) =>
@@ -649,16 +685,7 @@ export const api = {
       locality?: string;
       page?: number;
       pageSize?: number;
-    } = {}) => {
-      const searchParams = new URLSearchParams();
-      Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          searchParams.append(key, String(value));
-        }
-      });
-      
-      return apiRequest<Array<any>>(`/admin/leads?${searchParams}`);
-    },
+    } = {}) => apiPage<any>("/admin/leads", params),
 
     updateLead: (leadId: string, data: {
       status?: LeadStatus;
@@ -676,16 +703,7 @@ export const api = {
       leadId?: string;
       page?: number;
       pageSize?: number;
-    } = {}) => {
-      const searchParams = new URLSearchParams();
-      Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          searchParams.append(key, String(value));
-        }
-      });
-      
-      return apiRequest<Array<any>>(`/admin/site-visits?${searchParams}`);
-    },
+    } = {}) => apiPage<any>("/admin/site-visits", params),
 
     updateSiteVisit: (visitId: string, data: {
       status?: VisitStatus;
@@ -723,14 +741,14 @@ export const api = {
         page: number;
         limit: number;
         totalPages: number;
-      }>(`/admin/blogs?${searchParams}`);
+      }>(`/admin/blogs/?${searchParams}`);
     },
 
     getBlog: (blogId: string) =>
       apiRequest<any>(`/admin/blogs/${blogId}`),
 
     createBlog: (data: any) =>
-      apiRequest<any>("/admin/blogs", {
+      apiRequest<any>("/admin/blogs/", {
         method: "POST",
         body: JSON.stringify(data),
       }),
@@ -1051,7 +1069,7 @@ export const api = {
           currentPeriodEnd: string;
           previousPeriodStart: string;
           previousPeriodEnd: string;
-        }>(`/partner/analytics/overview${queryString ? `?${queryString}` : ''}`, {}, `partner-analytics-overview-${queryString}`, 60000);
+        }>(`/partner/analytics/overview${queryString ? `?${queryString}` : ''}`);
       },
 
       // Get partner analytics time series
@@ -1079,7 +1097,7 @@ export const api = {
           }>;
           startDate: string;
           endDate: string;
-        }>(`/partner/analytics/timeseries${queryString ? `?${queryString}` : ''}`, {}, `partner-analytics-timeseries-${queryString}`, 60000);
+        }>(`/partner/analytics/timeseries${queryString ? `?${queryString}` : ''}`);
       },
 
       // Get top localities for partner
@@ -1100,7 +1118,7 @@ export const api = {
           views: number;
           enquiries: number;
           conversionRate: number;
-        }>>(`/partner/analytics/top-localities${queryString ? `?${queryString}` : ''}`, {}, `partner-top-localities-${queryString}`, 60000);
+        }>>(`/partner/analytics/top-localities${queryString ? `?${queryString}` : ''}`);
       },
 
       // Get partner conversion funnel
@@ -1124,7 +1142,7 @@ export const api = {
           totalClicks: number;
           totalEnquiries: number;
           totalWhatsAppCalls: number;
-        }>(`/partner/analytics/funnel${queryString ? `?${queryString}` : ''}`, {}, `partner-funnel-${queryString}`, 60000);
+        }>(`/partner/analytics/funnel${queryString ? `?${queryString}` : ''}`);
       },
 
       // Get partner insights
@@ -1143,7 +1161,7 @@ export const api = {
             message: string;
             value?: any;
           }>;
-        }>(`/partner/analytics/insights${queryString ? `?${queryString}` : ''}`, {}, `partner-insights-${queryString}`, 60000);
+        }>(`/partner/analytics/insights${queryString ? `?${queryString}` : ''}`);
       },
     },
   },

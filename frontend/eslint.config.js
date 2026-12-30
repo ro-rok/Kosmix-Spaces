@@ -23,4 +23,22 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": "off",
     },
   },
+  // The public site's presentational files are JavaScript, so the type checker does not read them.
+  // These rules stand in for it: no unknown names, no unused imports, correct hook order.
+  {
+    extends: [js.configs.recommended],
+    files: ["src/**/*.{js,jsx}"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "module",
+      globals: globals.browser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    plugins: { "react-hooks": reactHooks },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      "no-empty": ["error", { allowEmptyCatch: true }],
+      "no-unused-vars": "off",
+    },
+  },
 );

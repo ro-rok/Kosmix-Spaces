@@ -95,7 +95,7 @@ export function AdminBlogs() {
       toast.success("Blog archived successfully");
       queryClient.invalidateQueries({ queryKey: ["admin", "blogs"] });
     },
-    onError: () => toast.error("Failed to archive blog"),
+    onError: (e: Error) => toast.error(`Failed to archive blog: ${e.message}`),
   });
 
   const blogs: Blog[] = data?.blogs ?? [];

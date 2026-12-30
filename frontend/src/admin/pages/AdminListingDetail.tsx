@@ -181,7 +181,7 @@ export function AdminListingDetail() {
           </Button>
           <div>
             <h1 className="font-display text-2xl font-bold text-destructive">Error</h1>
-            <p className="text-muted-foreground">Failed to load listing</p>
+            <p role="alert" className="text-muted-foreground">Failed to load listing. {(error as Error | null)?.message ?? "Nothing was found at this address."}</p>
           </div>
         </div>
       </div>

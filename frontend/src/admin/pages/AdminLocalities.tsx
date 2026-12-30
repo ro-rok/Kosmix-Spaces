@@ -99,7 +99,7 @@ export default function AdminLocalities() {
         rejectedCount: response.rejectedCount
       });
     } catch (error) {
-      toast.error("Failed to load localities");
+      toast.error(`Failed to load localities: ${(error as Error).message}`);
     } finally {
       setLoading(false);
     }

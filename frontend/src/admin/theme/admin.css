@@ -1,0 +1,597 @@
+/*
+ * The admin portal in the website's Immersive look. Looks only: no behaviour lives here.
+ *
+ * Everything below is scoped to pages that contain a [data-admin] element, which only
+ * AdminLayout and AdminLogin set, so the public site and partner portal are untouched.
+ * Menus, dialogs and messages open at the end of <body>, which is why some rules start
+ * from html:has([data-admin]) instead of [data-admin].
+ *
+ * Attached by console/Console.tsx, after the base stylesheet, only while an admin screen is open.
+ */
+
+/* ---------- colours: plaster by day ---------- */
+html:has([data-admin]) {
+  --a-ink: #15181c;
+  --a-dim: #4a4d51;
+  --a-line: #b4b3b0;
+  --a-line2: #686a6d;
+  --a-tint: #cfcecb;
+  --a-field: #eae9e7;
+  --a-acc: #123f66;
+  --a-info: #123f66;
+  --a-ok: #24512a;
+  --a-warn: #6f4200;
+  --a-err: #97200d;
+  --a-leaf: linear-gradient(90deg, #4a3422, #5c4330 60%, #442e1d);
+  --a-handle: #d9c7ae;
+  --a-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* chart lines, checked for colour-blind readers on this background */
+  --a-c1: #1f66bd;
+  --a-c2: #c4501a;
+  --a-c3: #0b8a63;
+  --a-c4: #9a6a00;
+  --a-c5: #c2497e;
+  --a-c6: #2f7a1f;
+
+  --background: 45 6% 87%;
+  --foreground: 214 14% 10%;
+  --card: 45 6% 87%;
+  --card-foreground: 214 14% 10%;
+  --popover: 40 7% 91%;
+  --popover-foreground: 214 14% 10%;
+  --primary: 208 70% 24%;
+  --primary-foreground: 0 0% 100%;
+  --primary-glow: 208 70% 24%;
+  --secondary: 45 4% 80%;
+  --secondary-foreground: 214 14% 10%;
+  --muted: 45 4% 80%;
+  --muted-foreground: 214 5% 30%;
+  --accent: 45 4% 80%;
+  --accent-foreground: 214 14% 10%;
+  --destructive: 8 84% 32%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 128 38% 23%;
+  --success-foreground: 0 0% 100%;
+  --border: 45 3% 70%;
+  --input: 220 2% 42%;
+  --ring: 208 89% 33%;
+  --radius: 0rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
+}
+
+/* ---------- colours: blue hour with lamplight ---------- */
+html.dark:has([data-admin]) {
+  --a-ink: #edeff3;
+  --a-dim: #aab3c2;
+  --a-line: #2e394c;
+  --a-line2: #8290a6;
+  --a-tint: #1a2232;
+  --a-field: #151d2b;
+  --a-acc: #ffc27d;
+  --a-info: #a4c8f5;
+  --a-ok: #a9d7a5;
+  --a-warn: #f0c27a;
+  --a-err: #ff9f8b;
+  --a-leaf: linear-gradient(90deg, #2f2117, #3d2c1f 60%, #2a1c12);
+  --a-handle: #ffc27d;
+  --a-c1: #3987e5;
+  --a-c2: #d95926;
+  --a-c3: #199e70;
+  --a-c4: #c98500;
+  --a-c5: #d55181;
+  --a-c6: #008300;
+
+  --background: 219 36% 9%;
+  --foreground: 220 20% 94%;
+  --card: 219 36% 9%;
+  --card-foreground: 220 20% 94%;
+  --popover: 218 34% 13%;
+  --popover-foreground: 220 20% 94%;
+  --primary: 32 100% 75%;
+  --primary-foreground: 32 72% 7%;
+  --primary-glow: 32 100% 75%;
+  --secondary: 220 32% 15%;
+  --secondary-foreground: 220 20% 94%;
+  --muted: 220 32% 15%;
+  --muted-foreground: 218 16% 71%;
+  --accent: 220 32% 15%;
+  --accent-foreground: 220 20% 94%;
+  --destructive: 10 100% 77%;
+  --destructive-foreground: 10 60% 8%;
+  --success: 115 38% 75%;
+  --success-foreground: 115 40% 8%;
+  --border: 218 25% 24%;
+  --input: 217 17% 58%;
+  --ring: 34 100% 83%;
+}
+
+/* ---------- type ---------- */
+html:has([data-admin]) body {
+  font-family: "Instrument Sans Variable", system-ui, sans-serif;
+  font-feature-settings: normal;
+  line-height: 1.5;
+}
+html:has([data-admin]) :is(h1, h2, h3, h4, h5, h6, .font-display) {
+  font-family: inherit;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+[data-admin] main h1 {
+  font-size: clamp(38px, 4.4vw, 72px);
+  font-weight: 450;
+  letter-spacing: -0.055em;
+  line-height: 0.98;
+  overflow-wrap: anywhere;
+}
+[data-admin] main :has(> h1) + p { margin-top: 10px; }
+[data-admin] main h1 + p {
+  margin-top: 12px;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+[data-admin] main :is(h2, h3.text-2xl, h3.text-lg, h3.text-xl) {
+  font-size: clamp(22px, 1.9vw, 30px);
+  font-weight: 450;
+  letter-spacing: -0.04em;
+  line-height: 1.12;
+}
+html:has([data-admin]) .text-muted-premium {
+  color: var(--a-dim);
+}
+html:has([data-admin]) :is(.rounded, .rounded-xl, .rounded-2xl, .rounded-full:not(.h-2)) {
+  border-radius: 0;
+}
+
+/* ---------- frame ---------- */
+[data-admin="layout"] {
+  background: hsl(var(--background));
+}
+/* Lets a wide table scroll inside the page instead of pushing the page sideways. */
+[data-admin] main {
+  min-width: 0;
+}
+[data-admin] aside,
+[data-admin] header.sticky {
+  background: hsl(var(--background));
+}
+[data-admin] aside > div:first-child,
+[data-admin] header.sticky {
+  height: 68px;
+}
+[data-admin] :is(aside > div:first-child, header.sticky) img {
+  display: none;
+}
+[data-admin] :is(aside > div:first-child, header.sticky) .font-display {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+/* Each menu item is a small door: shut, ajar when pointed at, open when you are there. */
+[data-admin] aside nav {
+  padding-top: 20px;
+}
+[data-admin] aside nav a {
+  position: relative;
+  gap: 14px;
+  min-height: 46px;
+  padding: 6px 12px 6px 40px;
+  font-size: 17px;
+  font-weight: 450;
+  letter-spacing: -0.015em;
+  color: var(--a-ink);
+  background: none;
+}
+[data-admin] aside nav a svg {
+  display: none;
+}
+[data-admin] aside nav a::before,
+[data-admin] aside nav a::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 14px;
+  height: 20px;
+  margin-top: -10px;
+}
+[data-admin] aside nav a::before {
+  background: linear-gradient(#ffe2b8, #f0b26a);
+  box-shadow: 0 0 0 1.5px var(--a-line2);
+}
+[data-admin] aside nav a::after {
+  background: var(--a-leaf);
+  transform-origin: 0 50%;
+  transition: transform 0.55s var(--a-ease);
+}
+[data-admin] aside nav a:is(:hover, :focus-visible)::after {
+  transform: perspective(60px) rotateY(38deg);
+}
+[data-admin] aside nav a.bg-primary {
+  font-weight: 600;
+  background: linear-gradient(currentColor, currentColor) 40px calc(50% + 0.85em) / calc(100% - 52px) 2px no-repeat;
+}
+[data-admin] aside nav a.bg-primary::before {
+  box-shadow: 0 0 0 1.5px var(--a-line2), 0 0 14px 1px rgb(240 178 106 / 0.55);
+}
+[data-admin] aside nav a.bg-primary::after {
+  transform: perspective(60px) rotateY(76deg);
+}
+[data-admin] main > div {
+  padding-top: clamp(24px, 4vw, 52px);
+  padding-bottom: 80px;
+}
+
+/* ---------- sections: a line above instead of a box around ---------- */
+[data-admin] main .card-premium {
+  position: relative;
+  background: none;
+  border: 0;
+}
+[data-admin] main .card-premium::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--a-line2);
+  transform-origin: 0 50%;
+  animation: admin-rule 0.9s var(--a-ease) backwards;
+}
+[data-admin] main .card-premium > * {
+  padding-inline: 0;
+}
+[data-admin] main .card-premium .card-premium::before {
+  background: var(--a-line);
+}
+[data-admin] main .card-premium .card-premium {
+  padding-inline: 0;
+}
+/* figures */
+[data-admin] main .card-premium .text-2xl.font-bold {
+  font-size: clamp(32px, 2.9vw, 50px);
+  font-weight: 450;
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+}
+[data-admin] main .card-premium h3.text-sm {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+[data-admin] main .flex.justify-between { gap: 8px 16px; }
+[data-admin] main .card-premium .flex.justify-between > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+/* a warning section keeps its colour, as a bar at the side */
+[data-admin] main .card-premium.border-destructive\/30,
+[data-admin] main .bg-destructive\/5 {
+  background: var(--a-tint);
+  border: 0;
+  border-left: 3px solid var(--a-err);
+}
+[data-admin] main .card-premium.border-destructive\/30::before {
+  display: none;
+}
+[data-admin] main .card-premium.border-destructive\/30 > * {
+  padding-inline: 22px;
+}
+
+/* ---------- buttons and fields ---------- */
+html:has([data-admin]) :is(button, a).font-semibold.inline-flex {
+  font-weight: 550;
+}
+html:has([data-admin]) :is(button, a).font-semibold.inline-flex:is(.h-10:not(.w-10), .h-9) {
+  height: auto;
+  min-height: 44px;
+  font-size: 15px;
+}
+html:has([data-admin]) :is(button, a).inline-flex.border-input {
+  background: none;
+}
+html:has([data-admin]) :is(button, a).inline-flex.border-input:hover {
+  background: var(--a-tint);
+  border-color: var(--a-line2);
+}
+html:has([data-admin]) :is(input:not([type="checkbox"], [type="file"]), textarea, button[role="combobox"]) {
+  min-height: 46px;
+  font-size: 16px;
+  background-color: var(--a-field);
+  border-color: var(--a-line2);
+}
+html:has([data-admin]) button[role="combobox"] {
+  font-size: 15px;
+  gap: 6px;
+}
+html:has([data-admin]) button[role="combobox"].w-\[160px\] { width: 190px; }
+html:has([data-admin]) :is(input, textarea)::placeholder {
+  color: var(--a-dim);
+  opacity: 1;
+}
+html:has([data-admin]) :focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 2px;
+  box-shadow: none;
+}
+html:has([data-admin]) [role="switch"] span {
+  border-radius: 0;
+}
+html:has([data-admin]) [role="switch"][data-state="unchecked"] {
+  background: var(--a-line2);
+}
+
+/* ---------- tabs ---------- */
+[data-admin] [role="tablist"] {
+  height: auto;
+  gap: 4px 24px;
+  padding: 0;
+  background: none;
+}
+[data-admin] [role="tab"] {
+  min-height: 46px;
+  padding: 0;
+  font-size: 17px;
+  color: var(--a-ink);
+  background: linear-gradient(currentColor, currentColor) 0 calc(50% + 0.85em) / 0 2px no-repeat;
+  transition: background-size 0.5s var(--a-ease);
+}
+[data-admin] [role="tab"]:is(:hover, [data-state="active"]) {
+  background-size: 100% 2px;
+}
+[data-admin] [role="tab"][data-state="active"] {
+  color: var(--a-ink);
+  font-weight: 600;
+}
+
+/* ---------- tables ---------- */
+[data-admin] main :is(.border, .rounded-md.border):has(> div > table) {
+  border: 0;
+}
+[data-admin] main th {
+  height: 44px;
+  font-weight: 500;
+  color: var(--a-dim);
+}
+[data-admin] main :is(th, td) {
+  padding-inline: 10px;
+}
+[data-admin] main thead tr {
+  border-color: var(--a-line2);
+}
+[data-admin] main :is(th, td):first-child {
+  padding-left: 14px;
+}
+[data-admin] main tbody tr {
+  transition: background 0.35s;
+}
+[data-admin] main tbody tr:hover {
+  background: linear-gradient(90deg, var(--a-tint), transparent);
+}
+[data-admin] main tbody td:first-child {
+  box-shadow: inset 0 0 0 var(--a-acc);
+  transition: box-shadow 0.35s var(--a-ease);
+}
+[data-admin] main tbody tr:hover td:first-child {
+  box-shadow: inset 3px 0 0 var(--a-acc);
+}
+
+/* ---------- status words, each with a small door ---------- */
+html:has([data-admin]) :is(.text-green-500, .text-green-600, .text-green-700, .text-green-800) { color: var(--a-ok); }
+html:has([data-admin]) :is(.text-yellow-500, .text-yellow-600, .text-yellow-700, .text-yellow-800, .text-yellow-900, .text-orange-600) { color: var(--a-warn); }
+html:has([data-admin]) :is(.text-red-500, .text-red-600, .text-red-700, .text-red-800) { color: var(--a-err); }
+html:has([data-admin]) :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-purple-600, .text-purple-800) { color: var(--a-info); }
+html:has([data-admin]) :is(.text-gray-600, .text-gray-700, .text-gray-800) { color: var(--a-dim); }
+
+html:has([data-admin]) :is(.bg-green-50, .bg-yellow-50, .bg-red-50, .bg-blue-50, .bg-gray-50) {
+  background: var(--a-tint);
+  border-color: var(--a-line2);
+}
+html:has([data-admin]) :is(.bg-green-100, .bg-yellow-100, .bg-red-100, .bg-blue-100, .bg-purple-100, .bg-gray-100):not(.h-10) {
+  --open: 0.7;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 550;
+  white-space: nowrap;
+}
+html:has([data-admin]) span:is(.bg-green-100, .bg-yellow-100, .bg-red-100, .bg-blue-100, .bg-purple-100, .bg-gray-100)::before {
+  content: "";
+  flex: none;
+  width: 11px;
+  height: 15px;
+  border: 1.5px solid currentColor;
+  background: linear-gradient(currentColor, currentColor) 0 0 / calc(var(--open) * 100%) 100% no-repeat;
+}
+html:has([data-admin]) .bg-green-100 { --open: 0.2 !important; }
+html:has([data-admin]) :is(.bg-red-100, .bg-gray-100) { --open: 1 !important; }
+[data-admin] main :is(span.inline-flex.rounded-full.px-3, div.inline-flex.bg-destructive) {
+  padding: 0;
+  font-weight: 550;
+  background: none;
+}
+[data-admin] main div.inline-flex.bg-destructive { color: var(--a-err); }
+[data-admin] main span.inline-flex.rounded-full.text-accent-foreground { color: var(--a-warn); }
+html:has([data-admin]) .bg-yellow-100.h-10 {
+  background: var(--a-tint);
+}
+html:has([data-admin]) :is(.bg-green-500, .bg-green-600) { background-color: var(--a-ok); }
+html:has([data-admin]) :is(.bg-red-500, .bg-red-600) { background-color: var(--a-err); }
+html:has([data-admin]) button:is(.bg-green-600, .bg-red-600) { color: hsl(var(--background)); }
+
+/* ---------- pictures ---------- */
+[data-admin] main .group:has(> img) {
+  overflow: clip;
+}
+[data-admin] main .group > img {
+  border: 0;
+  transition: scale 0.9s var(--a-ease);
+}
+[data-admin] main .group:hover > img {
+  scale: 1.05;
+}
+
+/* ---------- menus, dialogs, messages ---------- */
+html:has([data-admin]) :is([role="listbox"], [role="menu"]) {
+  border-color: var(--a-line2);
+}
+html:has([data-admin]) :is([role="option"], [role="menuitem"]) {
+  min-height: 42px;
+}
+html:has([data-admin]) [role="menuitem"] > svg:not(.mr-2) {
+  margin-right: 8px;
+}
+html:has([data-admin]) :is([role="dialog"], [role="alertdialog"]) {
+  max-height: 92dvh;
+  overflow-y: auto;
+  border: 0;
+  border-top: 3px solid var(--a-acc);
+}
+html:has([data-admin]) :is([role="dialog"], [role="alertdialog"]) h2 {
+  font-size: 28px;
+  font-weight: 450;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+html:has([data-admin]) [data-sonner-toast] {
+  font-family: inherit;
+  font-size: 15px;
+  color: hsl(var(--background));
+  background: var(--a-ink);
+  border: 0;
+  border-radius: 0;
+}
+
+/* ---------- charts ---------- */
+[data-admin] .recharts-text { fill: var(--a-dim); font-size: 14px; }
+[data-admin] .recharts-cartesian-axis-line,
+[data-admin] .recharts-cartesian-axis-tick-line { stroke: var(--a-line2); }
+[data-admin] .recharts-cartesian-grid line { stroke: var(--a-line); stroke-dasharray: none; }
+[data-admin] .recharts-layout-vertical .recharts-cartesian-grid-horizontal,
+[data-admin] .recharts-cartesian-grid-vertical { opacity: 0; }
+[data-admin] :is(path, line)[stroke="#0088FE" i] { stroke: var(--a-c1); }
+[data-admin] :is(path, line)[stroke="#FF8042" i] { stroke: var(--a-c2); }
+[data-admin] :is(path, line)[stroke="#00C49F" i] { stroke: var(--a-c3); }
+[data-admin] :is(path, line)[stroke="#25D366" i] { stroke: var(--a-c4); }
+[data-admin] :is(path, line)[stroke="#34B7F1" i] { stroke: var(--a-c5); }
+[data-admin] :is(path, line)[stroke="#8884d8" i] { stroke: var(--a-c6); }
+/* the funnel is one measure getting smaller, so it is one colour */
+[data-admin] :is(.recharts-bar-rectangle path, .recharts-legend-icon[fill="#0088FE" i]) { fill: var(--a-c1); }
+[data-admin] .recharts-legend-item-text { color: var(--a-ink) !important; }
+[data-admin] .recharts-default-tooltip {
+  color: var(--a-ink);
+  background: hsl(var(--popover)) !important;
+  border-color: var(--a-line2) !important;
+}
+[data-admin] .recharts-tooltip-item { color: var(--a-ink) !important; }
+[data-admin] .recharts-tooltip-cursor { stroke: var(--a-line2); fill: var(--a-tint); }
+
+/* ---------- sign in: the form on the left, the doorway on the right ---------- */
+[data-admin="login"] {
+  position: relative;
+  padding: 0;
+  background: hsl(var(--background));
+}
+[data-admin="login"] > div {
+  max-width: none;
+  padding: 40px clamp(20px, 3.4vw, 64px);
+  background: none;
+  border: 0;
+}
+[data-admin="login"] > div > div:first-child {
+  justify-content: flex-start;
+  margin-bottom: clamp(26px, 3vw, 42px);
+}
+[data-admin="login"] > div > div:first-child img {
+  display: none;
+}
+[data-admin="login"] h1 {
+  font-size: clamp(44px, 5.4vw, 92px);
+  font-weight: 450;
+  letter-spacing: -0.06em;
+  line-height: 0.92;
+}
+[data-admin="login"] :is(form, form ~ div) {
+  max-width: 520px;
+  text-align: left;
+}
+[data-admin="login"] label { font-size: 17px; font-weight: 600; }
+[data-admin="login"] input { min-height: 50px; }
+[data-admin="login"] button.inline-flex.font-semibold[type="submit"].h-10:not(.w-10) { min-height: 56px; font-size: 18px; }
+[data-admin="login"] form ~ div a { font-size: 17px; color: var(--a-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+
+@media (min-width: 900px) {
+  [data-admin="login"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    --w: min(37.5vw, 56svh);
+    --h: 80svh;
+    --x: calc(75vw - var(--w) / 2);
+    background: linear-gradient(var(--a-tint) 88%, color-mix(in srgb, var(--a-tint), var(--a-ink) 14%) 88%) 100% 0 / 50% 100% no-repeat hsl(var(--background));
+  }
+  /* the view through the door, then its two leaves */
+  [data-admin="login"]::before,
+  [data-admin="login"] > div::before,
+  [data-admin="login"] > div::after {
+    content: "";
+    position: absolute;
+    top: 10svh;
+    left: var(--x);
+    width: var(--w);
+    height: var(--h);
+  }
+  [data-admin="login"]::before {
+    background: url("./view.webp") 50% / cover;
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--a-tint), var(--a-ink) 12%);
+  }
+  [data-admin="login"] > div { position: static; }
+  [data-admin="login"] > div::before,
+  [data-admin="login"] > div::after {
+    width: calc(var(--w) / 2);
+    background: linear-gradient(var(--a-handle), var(--a-handle)) 91% 50% / 3px 9% no-repeat, var(--a-leaf);
+    transform-origin: 0 50%;
+    transform: perspective(1300px) rotateY(34deg);
+    animation: admin-ajar 5.5s ease-in-out infinite alternate;
+  }
+  [data-admin="login"] > div::after {
+    left: calc(var(--x) + var(--w) / 2);
+    background-position: 9% 50%, 0 0;
+    transform-origin: 100% 50%;
+    transform: perspective(1300px) rotateY(-34deg);
+    animation-name: admin-ajar-right;
+  }
+}
+
+/* ---------- movement ---------- */
+[data-admin] main h1 { animation: admin-up 0.7s var(--a-ease) backwards; }
+[data-admin] main h1 + p { animation: admin-up 0.7s 0.08s var(--a-ease) backwards; }
+@keyframes admin-up { from { opacity: 0; transform: translateY(18px); } }
+@keyframes admin-rule { from { transform: scaleX(0); } }
+@keyframes admin-ajar { to { transform: perspective(1300px) rotateY(42deg); } }
+@keyframes admin-ajar-right { to { transform: perspective(1300px) rotateY(-42deg); } }
+@media (prefers-reduced-motion: reduce) {
+  [data-admin] *,
+  [data-admin]::before,
+  [data-admin] *::before,
+  [data-admin] *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Phones: nothing runs past the edge; wide tables scroll inside themselves. */
+@media (max-width: 767px) {
+  [data-admin] main .grid > * { min-width: 0; }
+  [data-admin] main .flex.justify-between:has(> .flex.items-center.gap-4),
+  [data-admin] main .flex.justify-between:has(h1),
+  [data-admin] main .card-premium > .flex-row.justify-between { flex-wrap: wrap; }
+}

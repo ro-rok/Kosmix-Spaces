@@ -46,7 +46,8 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Pager } from "../Pager";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { LeadStatus } from "@/types/models";
@@ -114,7 +115,7 @@ export function AdminLeads() {
   const queryClient = useQueryClient();
 
   // Fetch leads with filters
-  const { data: leads, isLoading, error } = useQuery({
+  const { data: result, isLoading, error } = useQuery({
     queryKey: ["admin", "leads", { status: statusFilter === "all" ? undefined : statusFilter, page, pageSize }],
     queryFn: () => api.admin.getLeads({
       status: statusFilter === "all" ? undefined : statusFilter as LeadStatus,
@@ -122,6 +123,20 @@ export function AdminLeads() {
       pageSize,
     }),
     staleTime: 1000 * 60 * 2, // 2 minutes
+    placeholderData: keepPreviousData,
+  });
+  const leads = result?.items;
+
+  // Totals across every page, not only the one on screen.
+  const { data: counts } = useQuery({
+    queryKey: ["admin", "leads", "counts"],
+    queryFn: async () => {
+      const [all, fresh, inProgress, converted] = await Promise.all(
+        ([undefined, "NEW", "IN_PROGRESS", "CONVERTED"] as const).map(status =>
+          api.admin.getLeads({ status: status as LeadStatus | undefined, pageSize: 1 })));
+      return { all: all.total, fresh: fresh.total, inProgress: inProgress.total, converted: converted.total };
+    },
+    staleTime: 1000 * 60 * 2,
   });
 
   // Update lead mutation
@@ -220,7 +235,7 @@ export function AdminLeads() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{leads?.length || 0}</div>
+            <div className="text-2xl font-bold">{counts?.all ?? "…"}</div>
           </CardContent>
         </Card>
 
@@ -231,7 +246,7 @@ export function AdminLeads() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {leads?.filter(lead => lead.status === "NEW").length || 0}
+              {counts?.fresh ?? "…"}
             </div>
           </CardContent>
         </Card>
@@ -243,7 +258,7 @@ export function AdminLeads() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {leads?.filter(lead => lead.status === "IN_PROGRESS").length || 0}
+              {counts?.inProgress ?? "…"}
             </div>
           </CardContent>
         </Card>
@@ -255,7 +270,7 @@ export function AdminLeads() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {leads?.filter(lead => lead.status === "CONVERTED").length || 0}
+              {counts?.converted ?? "…"}
             </div>
           </CardContent>
         </Card>
@@ -275,7 +290,8 @@ export function AdminLeads() {
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Search by name, email, phone, or locality..."
+                  placeholder="Search this page by name, email, phone or locality"
+                  aria-label="Search this page of leads"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9"
@@ -283,7 +299,7 @@ export function AdminLeads() {
               </div>
             </div>
             <div className="w-full sm:w-48">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setPage(1); }}>
                 <SelectTrigger>
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
@@ -304,7 +320,7 @@ export function AdminLeads() {
       <Card>
         <CardHeader>
           <CardTitle>
-            Customer Leads ({filteredLeads.length})
+            Customer Leads ({searchQuery ? `${filteredLeads.length} on this page` : result?.total ?? 0})
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -428,6 +444,7 @@ export function AdminLeads() {
               </Table>
             </div>
           )}
+          <Pager page={page} totalPages={result?.totalPages} total={result?.total} noun="leads" onPage={setPage} />
         </CardContent>
       </Card>
 

@@ -10,12 +10,31 @@ export function AdminDashboard() {
   const { data: partnersData } = useAdminPartners();
   const { data: analytics } = useAdminAnalytics();
   
-  // Fetch visits data
-  const { data: visitsData } = useQuery({
+  // Counted by the server, so they stay right past the first page of partners.
+  const { data: partnerCounts } = useQuery({
+    queryKey: ["admin", "partners", "counts"],
+    queryFn: async () => {
+      const [pending, active] = await Promise.all(
+        (["PENDING", "ACTIVE"] as const).map(status => api.admin.getPartners({ status, pageSize: 1 })));
+      return { pending: pending.total, active: active.total };
+    },
+    staleTime: 1000 * 60 * 2,
+  });
+
+  // The newest visits, with totals that cover every page.
+  const { data: visits } = useQuery({
     queryKey: ["admin", "visits", "dashboard"],
-    queryFn: () => api.admin.getSiteVisits({ page: 1, pageSize: 100 }),
+    queryFn: async () => {
+      const [recent, requested, confirmed] = await Promise.all([
+        api.admin.getSiteVisits({ page: 1, pageSize: 5 }),
+        api.admin.getSiteVisits({ status: "REQUESTED", pageSize: 1 }),
+        api.admin.getSiteVisits({ status: "CONFIRMED", pageSize: 1 }),
+      ]);
+      return { recent: recent.items, total: recent.total, requested: requested.total, confirmed: confirmed.total };
+    },
     staleTime: 1000 * 60 * 2, // 2 minutes
   });
+  const visitsData = visits?.recent;
 
   // Fetch localities data
   const { data: localitiesData } = useQuery({
@@ -25,13 +44,13 @@ export function AdminDashboard() {
   });
   
   const totalPartners = partnersData?.total || 0;
-  const pendingPartners = partnersData?.items.filter(p => p.status === "PENDING").length || 0;
-  const activePartners = partnersData?.items.filter(p => p.status === "ACTIVE").length || 0;
+  const pendingPartners = partnerCounts?.pending || 0;
+  const activePartners = partnerCounts?.active || 0;
 
   // Visit statistics
-  const totalVisits = visitsData?.length || 0;
-  const pendingVisits = visitsData?.filter((v: any) => v.status === "REQUESTED").length || 0;
-  const confirmedVisits = visitsData?.filter((v: any) => v.status === "CONFIRMED").length || 0;
+  const totalVisits = visits?.total || 0;
+  const pendingVisits = visits?.requested || 0;
+  const confirmedVisits = visits?.confirmed || 0;
 
   // Locality statistics
   const totalLocalities = localitiesData?.totalCount || 0;

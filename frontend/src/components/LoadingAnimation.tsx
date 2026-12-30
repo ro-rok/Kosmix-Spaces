@@ -50,7 +50,7 @@ export function LoadingAnimation({
   isLoading 
 }: LoadingAnimationProps) {
   const [showAnimation, setShowAnimation] = useState(false);
-  const timeoutRef = useRef<NodeJS.Timeout>();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {

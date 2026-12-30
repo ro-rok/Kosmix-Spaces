@@ -169,7 +169,7 @@ export function AdminListings() {
           <CardContent className="pt-6">
             <div className="text-center py-8 text-destructive">
               <AlertCircle className="h-8 w-8 mx-auto mb-2" />
-              <p>Failed to load premium listings</p>
+              <p role="alert">Failed to load premium listings. {(error as Error).message}</p>
             </div>
           </CardContent>
         </Card>

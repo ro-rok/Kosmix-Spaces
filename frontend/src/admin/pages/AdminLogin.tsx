@@ -66,7 +66,7 @@ export function AdminLogin() {
         text="Signing you in..."
       />
       
-      <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
+      <div data-admin="login" className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
       <div className="w-full max-w-md rounded-xl border border-border bg-card p-8 shadow-lg">
         <div className="flex items-center justify-center gap-2 mb-6">
           <Logo size="medium" showFallbackText />

@@ -1,3 +1,4 @@
+import type { PartnerStatus } from "@/types/models";
 import { useState } from "react";
 import { Search, Eye, CheckCircle, XCircle, Clock, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,7 @@ export function AdminPartners() {
       await updateStatusMutation.mutateAsync({
         partnerId: selectedPartner.partnerId,
         data: {
-          status: newStatus,
+          status: newStatus as PartnerStatus,
           notes: notes || undefined,
         },
       });

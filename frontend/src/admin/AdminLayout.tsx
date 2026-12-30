@@ -36,7 +36,7 @@ export function AdminLayout() {
   const { logout, user } = useAuth();
 
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div data-admin="layout" className="min-h-screen bg-muted/30">
       {/* Mobile Header */}
       <header className="sticky top-0 z-50 flex h-14 items-center justify-between border-b border-border bg-background px-4 lg:hidden">
         <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>

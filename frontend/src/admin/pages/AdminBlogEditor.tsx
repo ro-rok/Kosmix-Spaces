@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -372,34 +372,39 @@ export function AdminBlogEditor() {
   // Map workspaceId → photos for easy access in image blocks
   const [workspacePhotos, setWorkspacePhotos] = useState<Record<string, WorkspaceOption["heroPhotos"]>>({});
 
-  // Load existing blog
-  useQuery({
+  // Load existing blog. React Query 5 has no onSuccess, so the form is filled when the data arrives,
+  // once, so that a background refetch never overwrites what is being typed.
+  const { data: existing, error: loadError } = useQuery({
     queryKey: ["admin", "blog", blogId],
     queryFn: () => api.admin.getBlog(blogId!),
     enabled: !isNew,
-    onSuccess: (data: any) => {
-      setBlog({
-        title: data.title ?? "",
-        excerpt: data.excerpt ?? "",
-        contentBlocks: (data.contentBlocks ?? []).map((b: any) => ({ ...b, id: b.id ?? uid() })),
-        categories: data.categories ?? [],
-        tags: data.tags ?? [],
-        status: data.status ?? "draft",
-        featuredImage: data.featuredImage ?? null,
-        associatedWorkspaceIds: (data.associatedWorkspaces ?? []).map((w: any) => w.workspaceId),
-        allowComments: data.allowComments ?? true,
-        isFeatured: data.isFeatured ?? false,
-        seoMetadata: data.seoMetadata ?? EMPTY_STATE.seoMetadata,
-      });
-      // Populate workspace photos map
-      const photos: Record<string, WorkspaceOption["heroPhotos"]> = {};
-      (data.associatedWorkspaces ?? []).forEach((w: any) => {
-        photos[w.workspaceId] = w.workspaceImages ?? [];
-      });
-      setWorkspacePhotos(photos);
-      setLoaded(true);
-    },
+    retry: false,
+    gcTime: 0, // the form is filled once, so never from an earlier visit's copy
   });
+  useEffect(() => {
+    if (!existing || loaded) return;
+    const data = existing as any;
+    setBlog({
+      title: data.title ?? "",
+      excerpt: data.excerpt ?? "",
+      contentBlocks: (data.contentBlocks ?? []).map((b: any) => ({ ...b, id: b.id ?? uid() })),
+      categories: data.categories ?? [],
+      tags: data.tags ?? [],
+      status: data.status ?? "draft",
+      featuredImage: data.featuredImage ?? null,
+      associatedWorkspaceIds: (data.associatedWorkspaces ?? []).map((w: any) => w.workspaceId),
+      allowComments: data.allowComments ?? true,
+      isFeatured: data.isFeatured ?? false,
+      seoMetadata: { ...EMPTY_STATE.seoMetadata, ...(data.seoMetadata ?? {}), keywords: data.seoMetadata?.keywords ?? [] },
+    });
+    // Populate workspace photos map
+    const photos: Record<string, WorkspaceOption["heroPhotos"]> = {};
+    (data.associatedWorkspaces ?? []).forEach((w: any) => {
+      photos[w.workspaceId] = w.workspaceImages ?? [];
+    });
+    setWorkspacePhotos(photos);
+    setLoaded(true);
+  }, [existing, loaded]);
 
   const allWorkspacePhotos = Object.values(workspacePhotos);
 
@@ -416,7 +421,7 @@ export function AdminBlogEditor() {
         queryClient.invalidateQueries({ queryKey: ["admin", "blog", blogId] });
       }
     },
-    onError: () => toast.error("Failed to save blog"),
+    onError: (error: Error) => toast.error(`Failed to save blog: ${error.message}`),
   });
 
   // Publish mutation
@@ -425,17 +430,19 @@ export function AdminBlogEditor() {
       api.admin.publishBlog(blogId!, { publishNow: true, sendNotifications: true }),
     onSuccess: () => {
       toast.success("Blog published!");
+      // Without this the next save would send the old status and take the post down again.
+      setBlog((b) => ({ ...b, status: "published" }));
       queryClient.invalidateQueries({ queryKey: ["admin", "blogs"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "blog", blogId] });
     },
-    onError: () => toast.error("Failed to publish blog"),
+    onError: (error: Error) => toast.error(`Failed to publish blog: ${error.message}`),
   });
 
   // SEO save mutation
   const seoMutation = useMutation({
     mutationFn: (seoData: any) => api.admin.updateBlogSeo(blogId!, seoData),
     onSuccess: () => toast.success("SEO metadata saved"),
-    onError: () => toast.error("Failed to save SEO"),
+    onError: (error: Error) => toast.error(`Failed to save SEO: ${error.message}`),
   });
 
   // ── Block helpers ────────────────────────────────────────────────────────────
@@ -516,6 +523,16 @@ export function AdminBlogEditor() {
     allowComments: blog.allowComments,
     isFeatured: blog.isFeatured,
   });
+
+  if (loadError && !loaded) {
+    return (
+      <div role="alert" className="p-8 space-y-3">
+        <p className="font-medium">This post could not be opened.</p>
+        <p className="text-sm text-muted-foreground">{(loadError as Error).message}</p>
+        <Button variant="outline" onClick={() => navigate("/admin/blogs")}>Back to all posts</Button>
+      </div>
+    );
+  }
 
   if (!loaded) {
     return (

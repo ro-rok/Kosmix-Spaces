@@ -29,7 +29,8 @@ export interface AuthContextType {
   isLoading: boolean;
   userRole: UserRole;
   login: (token: string, userType: UserRole) => Promise<void>;
-  logout: () => void;
+  /** Signs out and reloads at `to`, or the home page. */
+  logout: (to?: unknown) => void;
   refreshSession: () => Promise<void>;
   isSessionExpired: boolean;
 }
@@ -112,7 +113,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   React.useEffect(() => {
     if (partnerQuery.error) {
       const error = partnerQuery.error as any;
-      if (error.status === 401) {
+      // 403 here means the account was suspended or removed.
+      if (error.status === 401 || error.status === 403) {
+        sessionStorage.setItem('kosmix_partner_notice', error.status === 403 ? error.message : 'You have been signed out. Sign in to carry on.');
         setIsSessionExpired(true);
         handleSessionExpiry();
       }
@@ -194,11 +197,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   // Logout function
-  const logout = () => {
+  const logout = (to?: unknown) => {
     clearAuthData();
     queryClient.clear();
     setIsSessionExpired(false);
-    window.location.href = '/';
+    window.location.href = typeof to === 'string' ? to : '/';
   };
 
   // Refresh session function

@@ -47,7 +47,8 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Pager } from "../Pager";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { VisitStatus } from "@/types/models";
@@ -129,7 +130,7 @@ export function AdminVisits() {
   const queryClient = useQueryClient();
 
   // Fetch visits with filters
-  const { data: visits, isLoading, error } = useQuery({
+  const { data: result, isLoading, error } = useQuery({
     queryKey: ["admin", "visits", { status: statusFilter === "all" ? undefined : statusFilter, page, pageSize }],
     queryFn: () => api.admin.getSiteVisits({
       status: statusFilter === "all" ? undefined : statusFilter as VisitStatus,
@@ -137,6 +138,20 @@ export function AdminVisits() {
       pageSize,
     }),
     staleTime: 1000 * 60 * 2, // 2 minutes
+    placeholderData: keepPreviousData,
+  });
+  const visits = result?.items as Visit[] | undefined;
+
+  // Totals across every page, not only the one on screen.
+  const { data: counts } = useQuery({
+    queryKey: ["admin", "visits", "counts"],
+    queryFn: async () => {
+      const [all, requested, confirmed, completed] = await Promise.all(
+        ([undefined, "REQUESTED", "CONFIRMED", "COMPLETED"] as const).map(status =>
+          api.admin.getSiteVisits({ status: status as VisitStatus | undefined, pageSize: 1 })));
+      return { all: all.total, requested: requested.total, confirmed: confirmed.total, completed: completed.total };
+    },
+    staleTime: 1000 * 60 * 2,
   });
 
   // Update visit mutation
@@ -220,12 +235,6 @@ export function AdminVisits() {
     visit.leadId.toLowerCase().includes(searchQuery.toLowerCase())
   ) || [];
 
-  // Calculate statistics
-  const totalVisits = visits?.length || 0;
-  const requestedVisits = visits?.filter(v => v.status === "REQUESTED").length || 0;
-  const confirmedVisits = visits?.filter(v => v.status === "CONFIRMED").length || 0;
-  const completedVisits = visits?.filter(v => v.status === "COMPLETED").length || 0;
-
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -279,7 +288,7 @@ export function AdminVisits() {
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalVisits}</div>
+            <div className="text-2xl font-bold">{counts?.all ?? "…"}</div>
           </CardContent>
         </Card>
 
@@ -289,7 +298,7 @@ export function AdminVisits() {
             <AlertCircle className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{requestedVisits}</div>
+            <div className="text-2xl font-bold">{counts?.requested ?? "…"}</div>
           </CardContent>
         </Card>
 
@@ -299,7 +308,7 @@ export function AdminVisits() {
             <CheckCircle className="h-4 w-4 text-green-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{confirmedVisits}</div>
+            <div className="text-2xl font-bold">{counts?.confirmed ?? "…"}</div>
           </CardContent>
         </Card>
 
@@ -309,7 +318,7 @@ export function AdminVisits() {
             <CheckCircle className="h-4 w-4 text-purple-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{completedVisits}</div>
+            <div className="text-2xl font-bold">{counts?.completed ?? "…"}</div>
           </CardContent>
         </Card>
       </div>
@@ -328,7 +337,8 @@ export function AdminVisits() {
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Search by visit ID or lead ID..."
+                  placeholder="Search this page by visit ID or lead ID"
+                  aria-label="Search this page of visits"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9"
@@ -336,7 +346,7 @@ export function AdminVisits() {
               </div>
             </div>
             <div className="w-full sm:w-48">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setPage(1); }}>
                 <SelectTrigger>
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
@@ -357,7 +367,7 @@ export function AdminVisits() {
       <Card>
         <CardHeader>
           <CardTitle>
-            Site Visits ({filteredVisits.length})
+            Site Visits ({searchQuery ? `${filteredVisits.length} on this page` : result?.total ?? 0})
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -490,6 +500,7 @@ export function AdminVisits() {
               </Table>
             </div>
           )}
+          <Pager page={page} totalPages={result?.totalPages} total={result?.total} noun="visits" onPage={setPage} />
         </CardContent>
       </Card>
 

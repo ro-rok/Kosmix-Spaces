@@ -17,13 +17,21 @@
     <link rel="icon" type="image/png" sizes="512x512" href="/android-chrome-512x512.png" />
     <link rel="manifest" href="/site.webmanifest" />
 
+    <!-- Set the theme before the first paint: the public site opens light, the admin screens dark. -->
     <script>
       (function () {
+        var area = /^\/admin(\/|$)/.test(location.pathname);
+        var theme = null;
         try {
-          if (localStorage.getItem("kosmix-theme") !== "light") {
-            document.documentElement.classList.add("dark");
-          }
+          theme = localStorage.getItem("kosmix-theme");
         } catch (e) {}
+        var root = document.documentElement;
+        if (area) {
+          if (theme !== "light") root.classList.add("dark");
+        } else {
+          root.dataset.site = "public";
+          root.dataset.theme = theme === "dark" ? "dark" : "light";
+        }
       })();
     </script>
 
