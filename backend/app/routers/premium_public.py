@@ -1,4 +1,5 @@
 """Enhanced public API routes for premium listings."""
+import logging
 from typing import Optional, List
 from fastapi import APIRouter, Query, HTTPException, Request
 from app.services.premium_listing_service import (
@@ -32,6 +33,7 @@ from app.db.mongodb import get_database
 from bson import ObjectId
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.get("/localities")
@@ -320,7 +322,11 @@ async def create_enhanced_lead(lead: EnquiryLeadCreate, request: Request):
     if lead.listingSlug:
         listing = await find_listing_by_slug(lead.listingSlug)
         if listing and "slugData" in listing:  # Premium listing
-            await increment_listing_enquiry(str(listing["_id"]))
+            try:
+                await increment_listing_enquiry(str(listing["_id"]))
+            except Exception:
+                # The enquiry is saved; a counter must not make the visitor send it again
+                logger.warning("Could not count an enquiry", exc_info=True)
             # Extract listing details for WhatsApp message
             if "displayName" in listing:
                 listing_name = listing["displayName"]
@@ -349,13 +355,23 @@ async def create_enhanced_lead(lead: EnquiryLeadCreate, request: Request):
 @router.post("/site-visits", response_model=VisitCreateResponse)
 async def create_enhanced_site_visit(visit: SiteVisitCreate):
     """Create a site visit request with enhanced tracking."""
-    from app.services.lead_service import create_lead
-    
+    db = get_database()
+    listing_ids = [ObjectId(lid) for lid in visit.listingIds]
+
+    # Check every listing before writing anything
+    visitable = await db.premium_listings.count_documents({
+        "_id": {"$in": listing_ids},
+        "isPublished": True,
+        "verificationStatus": "APPROVED_VERIFIED"
+    })
+    if visitable != len(listing_ids):
+        raise NotFoundError("Listing", ", ".join(visit.listingIds))
+
     # First create a lead if needed
     lead_data = {
         "name": visit.name,
         "phone": visit.phone,
-        "email": visit.email,
+        "email": visit.email or None,
         "source": "site-visit",
         "status": "VISIT_REQUESTED"
     }
@@ -364,20 +380,23 @@ async def create_enhanced_site_visit(visit: SiteVisitCreate):
     # Create visit request
     visit_data = {
         "leadId": created_lead["_id"],
-        "listingIds": [ObjectId(lid) for lid in visit.listingIds],
+        "listingIds": listing_ids,
         "preferredSlots": [slot.model_dump() for slot in visit.preferredSlots],
         "visitorCount": visit.visitorCount
     }
-    created_visit = await create_visit_request(visit_data)
+    try:
+        created_visit = await create_visit_request(visit_data)
+    except Exception:
+        # A lead without its visit request would be a request nobody can act on
+        await db.leads.delete_one({"_id": created_lead["_id"]})
+        raise
     
     # Increment enquiry count for premium listings
     for listing_id in visit.listingIds:
         try:
-            listing = await get_database().premium_listings.find_one({"_id": ObjectId(listing_id)})
-            if listing:
-                await increment_listing_enquiry(listing_id)
-        except:
-            pass  # Continue if listing not found
+            await increment_listing_enquiry(listing_id)
+        except Exception:
+            logger.warning("Could not count a visit enquiry", exc_info=True)
     
     return VisitCreateResponse(
         visitRequestId=str(created_visit["_id"]),

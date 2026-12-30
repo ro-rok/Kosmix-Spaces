@@ -1,10 +1,13 @@
 """Lead service - business logic for leads."""
+import logging
 from typing import Optional, Tuple, List
 from datetime import datetime
 from bson import ObjectId
 from app.db.mongodb import get_database
 from app.models.lead import EnquiryLead
 from app.core.errors import NotFoundError
+
+logger = logging.getLogger(__name__)
 
 
 def build_whatsapp_link(
@@ -105,11 +108,14 @@ async def create_lead(lead_data: dict, session_id: Optional[str] = None) -> dict
             # Try to find the city for this locality (we'll use a simple approach)
             # In a real implementation, you might want to store city info with the lead
             city_name = "Delhi"  # Default, could be improved by looking up the locality
-            await location_service.update_locality_stats(
-                locality_name=locality_name,
-                city_name=city_name,
-                increment_enquiries=1
-            )
+            try:
+                await location_service.update_locality_stats(
+                    locality_name=locality_name,
+                    city_name=city_name,
+                    increment_enquiries=1
+                )
+            except Exception:
+                logger.warning("Could not count a locality enquiry", exc_info=True)
     
     return lead_doc
 
@@ -155,7 +161,7 @@ async def list_leads(
     total = await db.leads.count_documents(query)
     skip = (page - 1) * page_size
     
-    cursor = db.leads.find(query).sort("createdAt", -1).skip(skip).limit(page_size)
+    cursor = db.leads.find(query).sort([("createdAt", -1), ("_id", -1)]).skip(skip).limit(page_size)
     leads = await cursor.to_list(length=page_size)
     
     return leads, total

@@ -4,9 +4,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from contextlib import asynccontextmanager
+from bson.errors import InvalidId
 
 from app.core.config import get_settings
-from app.core.errors import AppError
+from app.core.errors import AppError, ValidationError
+from app.core.pagination import PAGING_HEADERS
 from app.core.logging_config import setup_logging
 from app.db.mongodb import connect_to_mongo, close_mongo_connection
 from app.db.indexes import create_indexes
@@ -100,7 +102,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
-    expose_headers=["X-Request-ID"],
+    expose_headers=["X-Request-ID", *PAGING_HEADERS],
 )
 
 # Add custom middleware
@@ -117,13 +119,19 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         # Extract field path
         field_path = ".".join(str(loc) for loc in error.get("loc", []))
         
+        # Never echo a password back, on its own or inside the whole body
+        value = error.get("input")
+        if "password" in field_path.lower() or (isinstance(value, dict) and "password" in value):
+            value = None
+        
         # Create structured error
         error_dict = {
             "field": field_path,
             "type": error.get("type"),
             "message": error.get("msg"),
-            "input": str(error.get("input")) if error.get("input") is not None else None,
-            "context": error.get("ctx", {})
+            "input": str(value)[:200] if value is not None else None,
+            # A custom validator puts its exception here, which is not JSON
+            "context": {key: str(item) for key, item in error.get("ctx", {}).items()}
         }
         errors.append(error_dict)
     
@@ -149,6 +157,13 @@ async def app_error_handler(request: Request, exc: AppError):
         status_code=exc.status_code,
         content=exc.to_dict()
     )
+
+
+@app.exception_handler(InvalidId)
+async def invalid_id_handler(request: Request, exc: InvalidId):
+    """A malformed database ID in a URL or body is the caller's mistake."""
+    error = ValidationError("Invalid ID")
+    return JSONResponse(status_code=error.status_code, content=error.to_dict())
 
 
 @app.exception_handler(Exception)

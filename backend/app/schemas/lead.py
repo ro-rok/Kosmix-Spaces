@@ -1,28 +1,38 @@
 """Lead schemas."""
 from typing import List, Optional
 from datetime import datetime
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
+from typing_extensions import Annotated
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+Phone = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+ShortText = Annotated[str, StringConstraints(max_length=200)]
 
 
 class EnquiryLeadCreate(BaseModel):
     """Create enquiry lead request."""
-    name: str
-    phone: str
+    name: Name
+    phone: Phone
     email: Optional[EmailStr] = None
-    company: Optional[str] = None
-    teamSizeBand: Optional[str] = None
-    preferredLocalities: List[str] = []
-    budgetBandId: Optional[str] = None
-    spaceType: Optional[str] = None
-    moveInTimeframe: Optional[str] = None
+    company: Optional[ShortText] = None
+    teamSizeBand: Optional[ShortText] = None
+    preferredLocalities: List[ShortText] = Field(default=[], max_length=50)
+    budgetBandId: Optional[ShortText] = None
+    spaceType: Optional[ShortText] = None
+    moveInTimeframe: Optional[ShortText] = None
     meetingRoomsAddon: bool = False
     gstInvoiceRequired: bool = False
     parkingNeeded: bool = False
     powerBackupRequired: bool = False
     nearMetroPreferred: bool = False
-    notes: Optional[str] = None
-    source: str = "website"
-    listingSlug: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=5000)
+    source: ShortText = "website"
+    listingSlug: Optional[str] = Field(None, max_length=400)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def empty_email_is_no_email(cls, value):
+        return None if value == "" else value
 
 
 class EnquiryLeadResponse(BaseModel):

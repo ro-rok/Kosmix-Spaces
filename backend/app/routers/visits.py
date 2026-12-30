@@ -1,7 +1,8 @@
 """Admin site visits routes."""
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from app.core.security import require_admin
+from app.core.pagination import MAX_PAGE, set_paging_headers
 from app.schemas.visit import SiteVisitResponse, SiteVisitUpdate
 from app.services.visit_service import list_visits, update_visit_request
 from app.core.errors import NotFoundError
@@ -14,9 +15,10 @@ router = APIRouter()
 async def get_admin_visits(
     status: Optional[str] = Query(None),
     leadId: Optional[str] = Query(None),
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=MAX_PAGE),
     pageSize: int = Query(50, ge=1, le=100),
-    current_user: dict = Depends(require_admin)
+    current_user: dict = Depends(require_admin),
+    response: Response = None
 ):
     """Get site visits with filters."""
     visits, total = await list_visits(
@@ -25,6 +27,7 @@ async def get_admin_visits(
         page=page,
         page_size=pageSize
     )
+    set_paging_headers(response, total, page, pageSize)
     
     return [
         SiteVisitResponse(

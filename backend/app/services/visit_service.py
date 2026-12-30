@@ -65,7 +65,7 @@ async def list_visits(
     total = await db.site_visits.count_documents(query)
     skip = (page - 1) * page_size
     
-    cursor = db.site_visits.find(query).sort("createdAt", -1).skip(skip).limit(page_size)
+    cursor = db.site_visits.find(query).sort([("createdAt", -1), ("_id", -1)]).skip(skip).limit(page_size)
     visits = await cursor.to_list(length=page_size)
     
     return visits, total
