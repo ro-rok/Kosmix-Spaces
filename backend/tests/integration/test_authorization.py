@@ -171,7 +171,6 @@ def test_removing_a_photo_never_deletes_another_partners_image(env, cloud):
 def test_removing_your_own_photo_still_deletes_it(env, cloud):
     partner_id, token = env.partner()
     own = f"temp/{partner_id}/own"
-    listing = env.listing(partner_id)
     for public_id in ("kosmixspaces/kosmixspaces/partners/{}/hero/a".format(partner_id), own):
         response = env.api.delete(f"/api/partner/delete-photo/{public_id}", token=token)
         assert response.status_code == 200

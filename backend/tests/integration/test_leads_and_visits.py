@@ -4,8 +4,6 @@ from datetime import date, datetime, timedelta
 import pytest
 from bson import ObjectId
 
-from app.services import visit_service
-
 
 def visit(listing_id, **overrides):
     body = {

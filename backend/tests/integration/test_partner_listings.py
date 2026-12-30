@@ -171,7 +171,6 @@ def test_changing_photos_needs_approval_again(env, monkeypatch):
 
     monkeypatch.setattr(premium_listings, "delete_image", delete)
     partner_id, token, listing_id = submitted(env)
-    stored = env.db.premium_listings.find_one()
     public_id = "single-segment"
     env.db.premium_listings.update_one({}, {"$set": {
         "offerings.hot-desks.photos": [env.photo(public_id)]}})
@@ -304,3 +303,85 @@ def test_reordering_some_photos_keeps_the_rest(env):
     assert response.status_code == 200, response.text
     stored = env.db.premium_listings.find_one()["offerings"]["hot-desks"]["photos"]
     assert [p["publicId"].rsplit("/", 1)[1] for p in stored] == ["c", "a", "b"]
+
+
+@pytest.mark.parametrize("suffix,body,check", [
+    ("/basic-info", {"overview": "A quieter, brighter office."},
+     lambda doc: doc["overview"] == "A quieter, brighter office."),
+    ("/location", {"parkingNotes": "Basement"},
+     lambda doc: doc["location"]["parkingNotes"] == "Basement"),
+    ("/offerings/hot-desks", {"startingPrice": 9100},
+     lambda doc: doc["offerings"]["hot-desks"]["startingPrice"] == 9100),
+])
+def test_step_by_step_edits_save_and_need_approval(env, suffix, body, check):
+    _, token, listing_id = submitted(env)
+    response = env.api.put(f"/api/partner/listings/{listing_id}{suffix}", token=token, json=body)
+    assert response.status_code == 200, response.text
+    after = env.db.premium_listings.find_one()
+    assert check(after) and after["verificationStatus"] == "PENDING" and not after["isPublished"]
+
+
+@pytest.mark.parametrize("suffix,body", [
+    ("/basic-info", {"displayName": 5}), ("/location", {"parking": {"$ne": 1}}),
+])
+def test_step_by_step_edits_reject_wrong_types(env, suffix, body):
+    _, token, listing_id = submitted(env)
+    response = env.api.put(f"/api/partner/listings/{listing_id}{suffix}", token=token, json=body)
+    assert response.status_code == 422, response.text
+    assert env.db.premium_listings.find_one()["isPublished"]
+
+
+def test_validate_save_and_compression_stats_still_answer(env, monkeypatch):
+    from app.routers import premium_listings
+
+    async def stats(public_ids):
+        return {"total_images": len(public_ids)}
+
+    monkeypatch.setattr(premium_listings, "get_compression_stats", stats)
+    _, token, listing_id = submitted(env)
+    base = f"/api/partner/listings/{listing_id}"
+    assert env.api.post(f"{base}/validate", token=token).json()["isValid"]
+    assert env.api.get(f"{base}/compression-stats", token=token).status_code == 200
+    assert env.api.post(f"{base}/save", token=token).json()["wasApproved"]
+    assert not env.db.premium_listings.find_one()["isPublished"]
+
+
+def test_uploads_accept_only_known_offering_types(env, monkeypatch):
+    from app.routers import premium_listings
+    folders = []
+
+    async def upload(file, folder, tags=None):
+        folders.append(folder)
+        return env.photo(f"{folder}/x")
+
+    monkeypatch.setattr(premium_listings, "upload_image", upload)
+    partner_id, token = env.partner()
+
+    def send(offering_type):
+        return env.api.post("/api/partner/upload-photo", token=token,
+                            data={"offering_type": offering_type},
+                            files={"file": ("a.jpg", b"x", "image/jpeg")})
+
+    assert send("hot-desks").status_code == 200 and send("hero").status_code == 200
+    assert send("../../blogs").status_code == 422
+    assert folders == [f"kosmixspaces/partners/{partner_id}/{kind}"
+                       for kind in ("hot-desks", "hero")]
+
+
+def test_admin_availability_and_delete(env):
+    listing = env.listing()
+    url = f"/api/admin/premium-listings/{listing['_id']}"
+    response = env.api.put(f"{url}/availability", token=env.admin,
+                           json={"availability_status": "unavailable"})
+    assert response.status_code == 200, response.text
+    assert env.db.premium_listings.find_one()["availabilityStatus"] == "unavailable"
+    assert env.api.delete(url, token=env.admin).status_code == 200
+    assert env.db.premium_listings.count_documents({}) == 0
+    assert env.api.delete(url, token=env.admin).status_code == 404
+
+
+def test_admin_finds_a_listing_by_its_slug(env):
+    listing = env.listing()
+    slug = listing["slugData"]["slug"]
+    response = env.api.get(f"/api/admin/premium-listings/{listing['_id']}", token=env.admin)
+    assert response.json()["slug"] == slug

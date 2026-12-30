@@ -347,7 +347,7 @@ async def design_system_health():
             "success": True,
             "data": health_status
         }
-    except Exception as e:
+    except Exception:
         return {
             "success": False,
             "status": "unhealthy",
