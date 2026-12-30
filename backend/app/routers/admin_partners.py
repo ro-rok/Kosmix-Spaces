@@ -32,7 +32,7 @@ class PartnerListResponse(BaseModel):
 async def get_partners(
     status: Optional[str] = Query(None, description="Filter by status"),
     search: Optional[str] = Query(None, description="Search by name or email"),
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=10000),
     pageSize: int = Query(20, ge=1, le=100),
     current_user: dict = Depends(require_admin)
 ):

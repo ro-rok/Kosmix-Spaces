@@ -385,3 +385,16 @@ def test_admin_finds_a_listing_by_its_slug(env):
     slug = listing["slugData"]["slug"]
     response = env.api.get(f"/api/admin/premium-listings/{listing['_id']}", token=env.admin)
     assert response.json()["slug"] == slug
+
+
+def test_a_new_submission_is_counted_as_pending_review(env):
+    _, token = env.partner()
+    partner_id = str(env.db.partners.find_one()["_id"])
+    assert submit(env, token, submission(env, partner_id)).status_code == 200
+    stats = env.api.get("/api/partner/listings/stats", token=token).json()
+    assert stats["totalListings"] == 1 and stats["pendingReview"] == 1
+
+
+def test_a_huge_partner_page_number_is_a_client_error(env):
+    response = env.api.get("/api/admin/partners?page=100000000000000000000", token=env.admin)
+    assert response.status_code == 422

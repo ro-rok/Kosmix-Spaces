@@ -285,7 +285,8 @@ async def get_partner_listings_stats(
     
     # Count by status
     total_listings = len(listings)
-    pending_review = len([l for l in listings if l.get("verificationStatus") in ["PENDING", "NEEDS_INFO"]])
+    pending_review = len([l for l in listings if l.get("verificationStatus")
+                          in ["PENDING", "PENDING_REVIEW", "NEEDS_INFO"]])
     approved = len([l for l in listings if l.get("verificationStatus") in ["APPROVED", "APPROVED_VERIFIED"]])
     rejected = len([l for l in listings if l.get("verificationStatus") == "REJECTED"])
     
