@@ -347,7 +347,7 @@ export function AdminVisits() {
             </div>
             <div className="w-full sm:w-48">
               <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setPage(1); }}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Filter by status">
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -518,7 +518,7 @@ export function AdminVisits() {
             <div className="space-y-2">
               <Label htmlFor="status">Status</Label>
               <Select value={newStatus} onValueChange={(value) => setNewStatus(value as VisitStatus)}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

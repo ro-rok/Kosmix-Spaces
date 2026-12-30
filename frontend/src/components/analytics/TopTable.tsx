@@ -122,7 +122,7 @@ export function TopTable({ title, data, isLoading, onExport, className }: TopTab
         </Button>
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`${title} table`}>
           <table className="w-full">
             <thead>
               <tr className="border-b">

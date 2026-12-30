@@ -595,3 +595,6 @@ html:has([data-admin]) [data-sonner-toast] {
   [data-admin] main .flex.justify-between:has(h1),
   [data-admin] main .card-premium > .flex-row.justify-between { flex-wrap: wrap; }
 }
+
+/* A chart's hidden tooltip and long rows must not widen a phone screen. */
+[data-admin] .recharts-wrapper { overflow: hidden; }

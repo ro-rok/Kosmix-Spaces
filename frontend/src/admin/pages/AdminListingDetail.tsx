@@ -158,7 +158,7 @@ export function AdminListingDetail() {
       <div className="space-y-6">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" asChild>
-            <Link to="/admin/listings">
+            <Link to="/admin/listings" aria-label="Back to listings">
               <ArrowLeft className="h-5 w-5" />
             </Link>
           </Button>
@@ -175,7 +175,7 @@ export function AdminListingDetail() {
       <div className="space-y-6">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" asChild>
-            <Link to="/admin/listings">
+            <Link to="/admin/listings" aria-label="Back to listings">
               <ArrowLeft className="h-5 w-5" />
             </Link>
           </Button>
@@ -199,14 +199,14 @@ export function AdminListingDetail() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <Button variant="ghost" size="icon" asChild>
-          <Link to="/admin/listings">
+          <Link to="/admin/listings" aria-label="Back to listings">
             <ArrowLeft className="h-5 w-5" />
           </Link>
         </Button>
-        <div className="flex-1">
-          <div className="flex items-center gap-2">
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-2xl font-bold">{listing.displayName}</h1>
             {(listing as any).wasReEdited && (
               <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-300">
@@ -216,7 +216,7 @@ export function AdminListingDetail() {
             )}
           </div>
           <p className="text-muted-foreground">{listing.locality}, {listing.city}</p>
-          <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-4 mt-2 text-sm text-muted-foreground">
             <div className="flex items-center gap-1">
               <Eye className="h-4 w-4" />
               {listing.viewCount || 0} views
@@ -539,7 +539,7 @@ export function AdminListingDetail() {
                   onValueChange={handleAvailabilityChange}
                   disabled={updateAvailabilityMutation.isPending}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger aria-label="Availability" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

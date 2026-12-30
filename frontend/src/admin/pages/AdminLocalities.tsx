@@ -252,7 +252,7 @@ export default function AdminLocalities() {
             <div className="space-y-2">
               <Label htmlFor="city">City</Label>
               <Select value={selectedCity} onValueChange={setSelectedCity}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="City">
                   <SelectValue placeholder="All cities" />
                 </SelectTrigger>
                 <SelectContent>
@@ -269,7 +269,7 @@ export default function AdminLocalities() {
             <div className="space-y-2">
               <Label htmlFor="status">Status</Label>
               <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Status">
                   <SelectValue placeholder="All statuses" />
                 </SelectTrigger>
                 <SelectContent>
@@ -308,10 +308,10 @@ export default function AdminLocalities() {
               {localities.map((locality) => (
                 <div
                   key={locality.id}
-                  className="flex items-center justify-between p-4 border rounded-lg"
+                  className="flex flex-wrap items-center justify-between gap-3 p-4 border rounded-lg"
                 >
                   <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
+                    <div className="flex flex-wrap items-center gap-3 mb-2">
                       <h3 className="font-semibold">{locality.name}</h3>
                       <Badge variant="outline" className="text-xs">
                         {locality.cityName}
@@ -330,7 +330,7 @@ export default function AdminLocalities() {
                       {getStatusBadge(locality.status)}
                     </div>
                     
-                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Users className="h-3 w-3" />
                         {locality.listingCount} listings

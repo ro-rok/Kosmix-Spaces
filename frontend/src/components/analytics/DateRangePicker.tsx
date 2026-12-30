@@ -50,7 +50,7 @@ export function DateRangePicker({
   return (
     <div className="flex gap-2">
       <Select value={value} onValueChange={handlePresetChange}>
-        <SelectTrigger className="w-40">
+        <SelectTrigger className="w-40" aria-label="Date range">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

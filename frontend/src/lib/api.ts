@@ -111,7 +111,8 @@ async function apiRequest<T>(
       throw new ApiError(response.status, errorMessage, errorCode, errorDetails);
     }
 
-    const data = await response.json();
+    // 204 has no body; reading it as JSON would report a success as a network error
+    const data = response.status === 204 ? undefined : await response.json();
     
     // Cache successful GET responses
     if (cacheKey && (!options.method || options.method === 'GET')) {

@@ -13,7 +13,6 @@ import {
   XCircle,
   AlertTriangle,
   Eye,
-  MessageSquare,
   Users
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,7 +33,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -300,7 +298,7 @@ export function AdminLeads() {
             </div>
             <div className="w-full sm:w-48">
               <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setPage(1); }}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Filter by status">
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -412,7 +410,7 @@ export function AdminLeads() {
                       <TableCell className="text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
+                            <Button variant="ghost" className="h-8 w-8 p-0" aria-label="Lead actions">
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
@@ -429,11 +427,6 @@ export function AdminLeads() {
                             >
                               <Eye className="h-4 w-4" />
                               Update Lead
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem>
-                              <MessageSquare className="h-4 w-4" />
-                              Add Note
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -464,7 +457,7 @@ export function AdminLeads() {
               <div className="space-y-2">
                 <Label>Status</Label>
                 <Select value={newStatus} onValueChange={(value) => setNewStatus(value as LeadStatus)}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Status">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -480,7 +473,7 @@ export function AdminLeads() {
               <div className="space-y-2">
                 <Label>Priority</Label>
                 <Select value={priority} onValueChange={(value) => setPriority(value as "LOW" | "MEDIUM" | "HIGH")}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Priority">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

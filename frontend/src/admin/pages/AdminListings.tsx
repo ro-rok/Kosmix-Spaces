@@ -207,7 +207,7 @@ export function AdminListings() {
             </div>
             <div className="w-full sm:w-48">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="btn-premium">
+                <SelectTrigger aria-label="Filter by status" className="btn-premium">
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
                 <SelectContent className="glass">
@@ -289,6 +289,7 @@ export function AdminListings() {
                         <>
                           <Button
                             onClick={() => handleApprove(listing.listingId, listing.displayName)}
+                            aria-label={`Approve ${listing.displayName}`}
                             disabled={approveMutation.isPending}
                             size="sm"
                             variant="success"
@@ -298,6 +299,7 @@ export function AdminListings() {
                           </Button>
                           <Button
                             onClick={() => handleNeedsInfo(listing.listingId, listing.displayName)}
+                            aria-label={`Request changes to ${listing.displayName}`}
                             disabled={needsInfoMutation.isPending}
                             size="sm"
                             variant="outline"
@@ -307,6 +309,7 @@ export function AdminListings() {
                           </Button>
                           <Button
                             onClick={() => handleReject(listing.listingId, listing.displayName)}
+                            aria-label={`Reject ${listing.displayName}`}
                             disabled={rejectMutation.isPending}
                             size="sm"
                             variant="destructive"
@@ -321,6 +324,7 @@ export function AdminListings() {
                         size="sm"
                         variant="ghost"
                         className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                        aria-label={`Delete ${listing.displayName}`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -382,7 +386,7 @@ export function AdminListings() {
                         <TableCell className="text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" className="h-8 w-8 p-0 btn-premium">
+                              <Button variant="ghost" className="h-8 w-8 p-0 btn-premium" aria-label="Listing actions">
                                 <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>

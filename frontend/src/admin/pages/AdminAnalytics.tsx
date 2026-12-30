@@ -127,14 +127,14 @@ export function AdminAnalytics() {
   return (
     <div className="container py-8 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">Analytics Dashboard</h1>
           <p className="text-muted-foreground mt-1">
             Comprehensive insights into platform performance
           </p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <DateRangePicker
             value={dateRange}
             onChange={setDateRange}

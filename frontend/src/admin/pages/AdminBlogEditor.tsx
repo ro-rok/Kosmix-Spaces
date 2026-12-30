@@ -125,13 +125,13 @@ function ContentBlockEditor({
   return (
     <div className={blockClass}>
       {/* Block header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Select
             value={block.type}
             onValueChange={(v) => onChange({ ...block, type: v as BlockType, listItems: v === "list" ? [""] : undefined })}
           >
-            <SelectTrigger className="h-8 w-[140px] text-xs">
+            <SelectTrigger aria-label="Block type" className="h-8 w-[140px] text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -143,13 +143,13 @@ function ContentBlockEditor({
           <span className="text-xs text-muted-foreground">Block {index + 1}</span>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="h-7 w-7" disabled={index === 0} onClick={() => onMove(-1)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" disabled={index === 0} onClick={() => onMove(-1)} aria-label="Move block up">
             <MoveUp className="h-3.5 w-3.5" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7" disabled={index === total - 1} onClick={() => onMove(1)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" disabled={index === total - 1} onClick={() => onMove(1)} aria-label="Move block down">
             <MoveDown className="h-3.5 w-3.5" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={onDelete}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={onDelete} aria-label="Delete block">
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -191,7 +191,7 @@ function ContentBlockEditor({
                 className="flex-1"
               />
               <Button
-                variant="ghost" size="icon" className="h-8 w-8 text-destructive flex-shrink-0"
+                variant="ghost" size="icon" aria-label="Remove list item" className="h-8 w-8 text-destructive flex-shrink-0"
                 onClick={() => {
                   const items = (block.listItems ?? [""]).filter((_, idx) => idx !== i);
                   onChange({ ...block, listItems: items.length ? items : [""], content: items.join("\n") });
@@ -552,7 +552,7 @@ export function AdminBlogEditor() {
       {/* Top bar */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/admin/blogs")}>
+          <Button variant="ghost" size="icon" aria-label="Back to posts" onClick={() => navigate("/admin/blogs")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
@@ -560,12 +560,12 @@ export function AdminBlogEditor() {
             <p className="text-xs text-muted-foreground">{wordCount} words · {readingTime} min read</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select
             value={blog.status}
             onValueChange={(v) => setBlog((b) => ({ ...b, status: v as BlogState["status"] }))}
           >
-            <SelectTrigger className="w-[140px]">
+            <SelectTrigger aria-label="Post status" className="w-[140px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -930,7 +930,7 @@ export function AdminBlogEditor() {
           {/* Associated Workspaces */}
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center justify-between">
+              <CardTitle className="text-base flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-2"><Building2 className="h-4 w-4" />Workspaces</span>
                 <WorkspacePicker selected={blog.associatedWorkspaceIds} onToggle={toggleWorkspace} />
               </CardTitle>
@@ -949,7 +949,7 @@ export function AdminBlogEditor() {
                           <div className="text-sm font-medium truncate">{photos[0]?.altText || id}</div>
                           <div className="text-xs text-muted-foreground">{photos.length} photos</div>
                         </div>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive flex-shrink-0"
+                        <Button variant="ghost" size="icon" aria-label="Remove workspace" className="h-7 w-7 text-destructive flex-shrink-0"
                           onClick={() => setBlog((b) => ({ ...b, associatedWorkspaceIds: b.associatedWorkspaceIds.filter((x) => x !== id) }))}>
                           <X className="h-3.5 w-3.5" />
                         </Button>

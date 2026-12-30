@@ -62,3 +62,7 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 CV_POINTS.md
+
+# Browser test output
+frontend/test-results/
+frontend/playwright-report/

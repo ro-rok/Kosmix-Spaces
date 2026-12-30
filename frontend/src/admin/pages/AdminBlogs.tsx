@@ -175,7 +175,7 @@ export function AdminBlogs() {
               value={statusFilter}
               onValueChange={(v) => { setStatusFilter(v === "all" ? "" : v); setPage(1); }}
             >
-              <SelectTrigger className="w-[160px]">
+              <SelectTrigger aria-label="Filter by status" className="w-[160px]">
                 <Filter className="h-4 w-4 mr-2" />
                 <SelectValue placeholder="All Status" />
               </SelectTrigger>
@@ -259,7 +259,7 @@ export function AdminBlogs() {
                         <TableCell className="text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon">
+                              <Button variant="ghost" size="icon" aria-label="Post actions">
                                 <MoreVertical className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>

@@ -51,7 +51,10 @@ export default function Console() {
       document.documentElement.style.colorScheme = "";
     };
   }, []);
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  // A block body: newer browsers return a Promise from scrollTo, which React would try to call.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="kosmix-theme">

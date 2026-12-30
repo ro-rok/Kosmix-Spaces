@@ -39,14 +39,14 @@ export function AdminLayout() {
     <div data-admin="layout" className="min-h-screen bg-muted/30">
       {/* Mobile Header */}
       <header className="sticky top-0 z-50 flex h-14 items-center justify-between border-b border-border bg-background px-4 lg:hidden">
-        <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>
+        <Button variant="ghost" size="icon" aria-label="Open menu" onClick={() => setSidebarOpen(true)}>
           <Menu className="h-5 w-5" />
         </Button>
         <div className="flex items-center gap-2">
           <Logo size="small" showFallbackText />
           <span className="font-display font-semibold">Admin</span>
         </div>
-        <Button variant="ghost" size="icon" onClick={logout}>
+        <Button variant="ghost" size="icon" aria-label="Log out" onClick={logout}>
           <LogOut className="h-5 w-5" />
         </Button>
       </header>
@@ -98,7 +98,7 @@ export function AdminLayout() {
                   <Logo size="small" showFallbackText />
                   <span className="font-display font-semibold">Admin</span>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(false)}>
+                <Button variant="ghost" size="icon" aria-label="Close menu" onClick={() => setSidebarOpen(false)}>
                   <X className="h-5 w-5" />
                 </Button>
               </div>

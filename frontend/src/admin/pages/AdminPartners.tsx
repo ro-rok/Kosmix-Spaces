@@ -107,7 +107,7 @@ export function AdminPartners() {
           />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[180px]">
+          <SelectTrigger aria-label="Filter by status" className="w-[180px]">
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
           <SelectContent>
@@ -153,7 +153,7 @@ export function AdminPartners() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Button
+                    <Button aria-label={`Change the status of ${partner.workspaceBrandName}`}
                       variant="ghost"
                       size="sm"
                       onClick={() => {
@@ -195,7 +195,7 @@ export function AdminPartners() {
               <div className="space-y-2">
                 <Label>Status</Label>
                 <Select value={newStatus} onValueChange={setNewStatus}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Status">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
