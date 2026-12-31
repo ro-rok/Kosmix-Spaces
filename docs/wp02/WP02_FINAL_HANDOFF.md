@@ -4,12 +4,15 @@
 
 **CONDITIONAL PASS** as a local release candidate.
 
-Conditions before it can be called ready:
+The code builds, and the browser suite passes on both the dev server and the production build. These
+keep it from a plain PASS:
 
-1. Make a production build of the final code (`npm run build` in `frontend/`) and run the browser tests
-   against it (`E2E_SERVER=preview`). Neither was done on the final code.
-2. Complete the staging checklist in `WP02_DEPLOYMENT_AND_ROLLBACK.md`, including real image storage,
-   production settings and the items in `WP02_OPEN_ISSUES.md` marked "Before production".
+1. Real image storage, hosting and production settings have not been tried. Complete the staging
+   checklist in `WP02_DEPLOYMENT_AND_ROLLBACK.md`.
+2. The items in `WP02_OPEN_ISSUES.md` marked "Before production" are open, including the unrecorded
+   source of one admin photograph.
+3. ESLint still fails on older admin and library code (132 errors), and nothing was tried on a
+   physical phone or a real graphics chip.
 
 This is a statement about a release candidate built and tested on one machine with synthetic data.
 It does not authorise production: see the deployment checklist. Nothing was pushed, deployed or opened
@@ -40,6 +43,7 @@ as a pull request.
 | Backend follow-ups | `b57533a` |
 | Browser tests and the faults they found | `ff0bd00` |
 | Final application code | `feb3d94c630abc75230b751fbd55101b058e7504` |
+| Test corrections, no application change | `e883bfb` |
 
 Branch `kosmix-spaces-wp02-final-integration`, local only. The last commit adds these documents;
 `IDENTITIES.txt` in the archive names it.
@@ -73,6 +77,12 @@ cd frontend && E2E_PYTHON=../backend/.venv/bin/python npx playwright test
 
 The browser tests start their own temporary database, backend and frontend, use a stand-in for image
 storage, block every request that leaves the machine, and remove everything afterwards.
+
+To run them against the production build (built without `VITE_API_BASE_URL`, so it calls port 8000):
+
+```bash
+cd frontend && npm run build && E2E_SERVER=preview E2E_API_PORT=8000 E2E_PYTHON=../backend/.venv/bin/python npx playwright test
+```
 
 ## Read next
 

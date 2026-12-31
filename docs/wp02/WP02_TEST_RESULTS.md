@@ -11,8 +11,8 @@ WhatsApp, email and telephone links. Logs are in `logs/`.
 | Frontend unit tests | 17 passed | `logs/unit.log` |
 | TypeScript | 0 errors | `logs/type-check.log` |
 | ESLint | 132 errors, 31 warnings, all in older admin and library code | `logs/eslint.log` |
-| Production build of the final code | **Not run.** A build earlier in the work passed, before later changes | |
-| Browser tests against the production build | **Not run** | |
+| Production build (`vite build`) | Passes | figures in `WP02_BEFORE_AFTER.md` |
+| Browser tests against the production build | 140 passed (70 per engine), none failed or skipped | `logs/e2e-production-build.log` |
 
 ## What the browser tests cover
 
@@ -38,6 +38,15 @@ WhatsApp, email and telephone links. Logs are in `logs/`.
 | Every public page carried two descriptions and two sets of social tags, the defaults first | Introduced by the React 19 update |
 | Each return to the home page left another 3D context alive | The approved design |
 | A long email address widened the partner overview on a small phone | The new partner design |
+
+## A correction to the tests
+
+The first run against the production build had one failure, in the test that the partner portal offers
+nothing the server cannot do. The application was right: the test had matched the "Approved 1" filter
+button. It had passed on the dev server only because it looked before the listing had loaded. It now
+waits for the listing and matches "approve" as a whole word. Three other checks that something is
+absent could pass the same empty way and now wait for their page too. Both full runs above are with
+these corrections.
 
 ## Not checked
 
