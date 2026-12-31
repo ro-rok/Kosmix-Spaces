@@ -244,9 +244,10 @@ export function AdminDashboard() {
                   <div key={visit.visitRequestId} className="flex items-center justify-between border-b border-border pb-3 last:border-0 last:pb-0">
                     <div>
                       <p className="font-medium text-foreground text-sm">
-                        Visit {visit.visitRequestId.substring(0, 8)}...
+                        {visit.contact?.name || `Visit ${visit.visitRequestId.substring(0, 8)}...`}
                       </p>
                       <p className="text-xs text-muted-foreground">
+                        {visit.listings?.[0]?.displayName ? `${visit.listings.map((office: { displayName: string }) => office.displayName).filter(Boolean).join(", ")} • ` : ""}
                         {visit.visitorCount} visitor{visit.visitorCount > 1 ? "s" : ""} • {new Date(visit.createdAt).toLocaleDateString()}
                       </p>
                     </div>

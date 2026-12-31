@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, setAuthToken } from "@/lib/api";
 import { useState, useEffect } from "react";
 import { PartnerStatus, LeadStatus, VisitStatus } from "@/types/models";
@@ -105,6 +105,7 @@ export function useAdminPartners(params: {
     queryKey: ["admin", "partners", params],
     queryFn: () => api.admin.getPartners(params),
     enabled: !!token && userType === "admin",
+    placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 2, // 2 minutes
   });
 }
@@ -192,17 +193,26 @@ export function useRejectListing() {
 }
 
 // Admin premium listing hooks
+// Every listing, so the page's own search and page buttons cover all of them
+async function getAllAdminListings(status?: string) {
+  const all: Awaited<ReturnType<typeof api.admin.getListings>> = [];
+  for (let page = 1; page <= 100; page += 1) {
+    const batch = await api.admin.getListings({ status, page, pageSize: 100 });
+    all.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return all;
+}
+
 export function useAdminPremiumListings(params: {
   status?: string;
-  page?: number;
-  pageSize?: number;
 } = {}) {
   const token = getStoredToken();
   const userType = getStoredUserType();
   
   return useQuery({
     queryKey: ["admin", "premium-listings", params],
-    queryFn: () => api.admin.getListings(params),
+    queryFn: () => getAllAdminListings(params.status),
     enabled: !!token && userType === "admin",
     staleTime: 1000 * 60 * 2, // 2 minutes
   });

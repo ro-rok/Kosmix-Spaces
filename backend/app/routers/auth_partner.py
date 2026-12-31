@@ -1,7 +1,7 @@
 """Partner authentication routes."""
 import re
 from datetime import timedelta
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from app.core.security import (
     hash_password,
     verify_password,
@@ -9,6 +9,7 @@ from app.core.security import (
     require_partner
 )
 from app.core.config import get_settings
+from app.core.rate_limit import limit, refund
 from app.schemas.auth import PartnerLoginRequest, TokenResponse
 from app.schemas.partner import PartnerRegisterRequest, PartnerResponse, PartnerMeResponse
 from app.db.mongodb import get_database
@@ -26,7 +27,8 @@ def _email_match(email: str) -> dict:
     return {"$regex": f"^{re.escape(email)}$", "$options": "i"}
 
 
-@router.post("/register", response_model=PartnerResponse)
+@router.post("/register", response_model=PartnerResponse,
+             dependencies=[Depends(limit("register", 10, 3600))])
 async def register_partner(partner: PartnerRegisterRequest):
     """Register a new partner account."""
     db = get_database()
@@ -72,8 +74,9 @@ async def register_partner(partner: PartnerRegisterRequest):
         raise HTTPException(status_code=500, detail="Registration failed")
 
 
-@router.post("/login", response_model=TokenResponse)
-async def login_partner(credentials: PartnerLoginRequest):
+@router.post("/login", response_model=TokenResponse,
+             dependencies=[Depends(limit("partner-sign-in", 10, 900))])
+async def login_partner(credentials: PartnerLoginRequest, request: Request):
     """Partner login."""
     db = get_database()
     
@@ -99,6 +102,7 @@ async def login_partner(credentials: PartnerLoginRequest):
         "partnerId": str(partner["_id"])
     }
     access_token = create_access_token(token_data)
+    refund("partner-sign-in", request)
     
     return TokenResponse(accessToken=access_token)
 

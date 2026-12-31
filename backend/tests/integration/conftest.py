@@ -25,6 +25,7 @@ from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo import MongoClient
 
+from app.core import rate_limit
 from app.core.security import create_access_token, hash_password
 from app.db import mongodb
 from app.db.indexes import create_indexes
@@ -147,6 +148,7 @@ def env(mongo_url, database_name, monkeypatch):
     monkeypatch.setattr(mongodb, "database", motor[database_name])
     monkeypatch.setattr(get_analytics_service(), "_db", None)
     sitemap_service.invalidate_sitemap_cache()
+    rate_limit.reset()
     try:
         yield Env(Api(loop), database)
     finally:

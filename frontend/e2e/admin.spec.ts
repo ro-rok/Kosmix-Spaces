@@ -145,3 +145,46 @@ test("a listing is deleted and a post archived only after confirming", async ({ 
   const posts = await (await request.get(`${API}/api/admin/blogs/?limit=100`, { headers: auth(token) })).json();
   expect(posts.blogs.find((b: { title: string }) => b.title === title).status).toBe("archived");
 });
+
+test("a visit request names the person and the office", async ({ page, request }) => {
+  const made = await newListing(request, await newPartner(request));
+  const name = unique("Visitor");
+  expect((await request.post(`${API}/api/public/site-visits`, { data: { name, phone: "9000000000", listingIds: [made.listingId], preferredSlots: [{ date: "2030-01-15", timeWindow: "Morning" }], visitorCount: 1 } })).ok()).toBeTruthy();
+  await signInAsAdmin(page);
+  await page.goto("/admin/visits");
+  const row = page.getByRole("row").filter({ hasText: name });
+  await expect(row).toContainText("9000000000");
+  await expect(row.getByRole("link", { name: made.name })).toHaveAttribute("href", `/admin/listings/${made.listingId}`);
+  await page.getByLabel("Search this page of visits").fill(made.name);
+  await row.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("menuitem", { name: "Update Visit" }).click();
+  await expect(page.getByRole("dialog")).toContainText(`${name}, for ${made.name}`);
+  await page.goto("/admin");
+  await expect(page.getByText(name)).toBeVisible();
+});
+
+test("partners and listings past the first twenty can be reached", async ({ page, request }) => {
+  test.slow(); // makes 21 partners and listings first
+  const oldest = await newListing(request, await newPartner(request), { approve: false });
+  for (let n = 0; n < 20; n++) await newListing(request, await newPartner(request), { approve: false });
+  const admin = await adminToken(request);
+  const { total } = await (await request.get(`${API}/api/admin/partners?pageSize=1`, { headers: auth(admin) })).json();
+  await signInAsAdmin(page);
+
+  await page.goto("/admin/partners");
+  const pager = page.getByRole("navigation", { name: "partners pages" });
+  await expect(pager).toContainText(`Page 1 of ${Math.ceil(total / 20)}, ${total} partners in all`);
+  await expect(page.getByRole("row")).toHaveCount(21);
+  await pager.getByRole("button", { name: "Next" }).click();
+  await expect(pager).toContainText("Page 2 of");
+  await expect(page.getByRole("row")).toHaveCount(Math.min(20, total - 20) + 1);
+  await page.getByPlaceholder("Search partners...").fill(oldest.partner.brand);
+  await expect(pager).toContainText("Page 1 of 1, 1 partners in all");
+
+  await page.goto("/admin/listings");
+  await expect(page.getByText(/Showing 1 to 20 of \d+ listings/)).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByText(/Showing 21 to \d+ of \d+ listings/)).toBeVisible();
+  await page.getByPlaceholder("Search by name or locality...").fill(oldest.name);
+  await expect(page.getByRole("row").filter({ hasText: oldest.name })).toBeVisible();
+});

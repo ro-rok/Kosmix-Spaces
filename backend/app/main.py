@@ -162,7 +162,8 @@ async def app_error_handler(request: Request, exc: AppError):
     """Handle application errors."""
     return JSONResponse(
         status_code=exc.status_code,
-        content=exc.to_dict()
+        content=exc.to_dict(),
+        headers=getattr(exc, "headers", None)
     )
 
 

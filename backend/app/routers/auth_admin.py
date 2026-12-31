@@ -1,11 +1,12 @@
 """Admin authentication routes."""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from app.core.security import (
     verify_password,
     create_access_token,
     require_admin
 )
 from app.core.config import get_settings
+from app.core.rate_limit import limit, refund
 from app.schemas.auth import AdminLoginRequest, TokenResponse
 from app.core.errors import UnauthorizedError
 from app.db.mongodb import get_database
@@ -14,8 +15,9 @@ router = APIRouter()
 settings = get_settings()
 
 
-@router.post("/login", response_model=TokenResponse)
-async def login_admin(credentials: AdminLoginRequest):
+@router.post("/login", response_model=TokenResponse,
+             dependencies=[Depends(limit("admin-sign-in", 10, 900))])
+async def login_admin(credentials: AdminLoginRequest, request: Request):
     """Admin login."""
     # For MVP, use env vars for single admin user
     if credentials.email != settings.ADMIN_EMAIL:
@@ -31,6 +33,7 @@ async def login_admin(credentials: AdminLoginRequest):
         "adminId": "admin"  # Single admin for MVP
     }
     access_token = create_access_token(token_data)
+    refund("admin-sign-in", request)
     
     return TokenResponse(accessToken=access_token)
 

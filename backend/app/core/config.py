@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     ADMIN_EMAIL: str = "admin@kosmix.com"
     ADMIN_PASSWORD_HASH: str  # bcrypt hash
     
+    # Limits on the public forms and sign-ins
+    RATE_LIMIT_ENABLED: bool = True
+    
     # Keep Alive Service
     KEEP_ALIVE_ENABLED: bool = True
     KEEP_ALIVE_PING_INTERVAL: int = 840  # 14 minutes

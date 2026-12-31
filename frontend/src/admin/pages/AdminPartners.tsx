@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useAdminPartners, useUpdatePartnerStatus } from "@/hooks/useAuth";
+import { Pager } from "../Pager";
 import { toast } from "sonner";
 
 export function AdminPartners() {
@@ -20,9 +21,14 @@ export function AdminPartners() {
   const [newStatus, setNewStatus] = useState("");
   const [notes, setNotes] = useState("");
 
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
+
   const { data: partnersData, isLoading, error } = useAdminPartners({
     search: search || undefined,
     status: statusFilter === "all" ? undefined : statusFilter,
+    page,
+    pageSize,
   });
 
   const updateStatusMutation = useUpdatePartnerStatus();
@@ -102,11 +108,11 @@ export function AdminPartners() {
           <Input
             placeholder="Search partners..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="pl-9"
           />
         </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
+        <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setPage(1); }}>
           <SelectTrigger aria-label="Filter by status" className="w-[180px]">
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
@@ -175,6 +181,8 @@ export function AdminPartners() {
           <p className="text-muted-foreground">No partners found</p>
         </div>
       )}
+
+      <Pager page={page} totalPages={partnersData && Math.ceil(partnersData.total / pageSize)} total={partnersData?.total} noun="partners" onPage={setPage} />
 
       {/* Status Update Dialog */}
       <Dialog open={statusUpdateDialog} onOpenChange={setStatusUpdateDialog}>

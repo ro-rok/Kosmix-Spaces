@@ -109,6 +109,8 @@ def main():
             "APP_ENV": "prod",
             "DEBUG": "false",
             "KEEP_ALIVE_ENABLED": "false",
+            # The suite signs in and sends forms far faster than any visitor
+            "RATE_LIMIT_ENABLED": "false",
         })
         # An empty working directory, so that no .env file is read
         os.chdir(work)

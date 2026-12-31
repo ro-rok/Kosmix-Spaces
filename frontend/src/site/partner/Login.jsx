@@ -35,7 +35,7 @@ export const Login=()=>{const{q}=useLoc();const neu=q.has('new'),next=q.get('nex
         trackPartnerSignup('PENDING',{workspaceBrandName:x.workspaceBrandName.trim(),hasPhone:true,hasEmail:true});
         sm(email);sx({...E0,email});go(to(false),{keep:true});say('Account created. It is waiting for approval.')}
       else{const r=await api.auth.loginPartner({email,password:x.password});trackPartnerLogin();await login(r.accessToken,'partner');say('You are signed in.')}
-    }catch(e){flushSync(()=>st(e.status===0?'We could not reach the server. Check your connection and try again.':e.status===429?'Too many tries. Wait a moment and try again.':e.message));form.current?.querySelector('[role=alert]')?.focus()}
+    }catch(e){flushSync(()=>st(e.status===0?'We could not reach the server. Check your connection and try again.':e.message));form.current?.querySelector('[role=alert]')?.focus()}
     finally{sending.current=false;sb(false)}};
   const f=(k,label,p={},hint)=><F id={'p-'+k} label={label} hint={hint} err={err[k]}><input id={'p-'+k} data-t={'p-'+k} value={x[k]} onChange={e=>up(k,e.target.value)} {...p} {...(err[k]?{'aria-invalid':true,'aria-describedby':`p-${k}-e`}:hint?{'aria-describedby':`p-${k}-h`}:{})}/></F>;
   const face=list.length?pick(list,neu?'16-1':'02-7',['lounge','desks']):null;

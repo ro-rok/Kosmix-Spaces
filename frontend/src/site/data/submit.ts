@@ -110,7 +110,8 @@ export function sendError(error: unknown): string {
     if (error.status === 0) return "This did not reach us. Check your connection and send again.";
     if (error.status === 404) return "This office is no longer listed, so a visit cannot be requested for it.";
     if (error.status === 422) return "Some details were not accepted. Check the dates, phone and email, then send again.";
-    if (error.status === 429) return "Too many requests just now. Wait a minute, then send again.";
+    // The server says how long the wait is
+    if (error.status === 429) return `${error.message} Your details are still here.`;
   }
   return "Something went wrong on our side. Your details are still here, so you can send again.";
 }

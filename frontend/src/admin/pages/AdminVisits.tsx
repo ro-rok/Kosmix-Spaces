@@ -10,7 +10,6 @@ import {
   AlertCircle,
   Users,
   MapPin,
-  Building2,
   User,
   Phone,
   Mail,
@@ -96,6 +95,9 @@ interface Visit {
   visitRequestId: string;
   leadId: string;
   listingIds: string[];
+  // Absent while an older backend is still serving, so every use has a fallback
+  contact?: { name: string; phone: string; email?: string | null } | null;
+  listings?: Array<{ listingId: string; displayName: string; locality: string; city: string }>;
   preferredSlots: Array<{
     date: string;
     timeWindow: string;
@@ -112,6 +114,13 @@ interface Visit {
   createdAt: string;
   updatedAt: string;
 }
+
+const visitorName = (visit: Visit) => visit.contact?.name || "Name not available";
+
+const officeName = (office: { displayName: string }) => office.displayName || "Removed listing";
+
+const officesOf = (visit: Visit) =>
+  visit.listings ?? visit.listingIds.map((listingId) => ({ listingId, displayName: "", locality: "", city: "" }));
 
 export function AdminVisits() {
   const [statusFilter, setStatusFilter] = useState("all");
@@ -231,8 +240,12 @@ export function AdminVisits() {
 
   // Filter visits by search query
   const filteredVisits = visits?.filter(visit =>
-    visit.visitRequestId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    visit.leadId.toLowerCase().includes(searchQuery.toLowerCase())
+    [
+      visit.visitRequestId,
+      visit.contact?.name,
+      visit.contact?.phone,
+      ...officesOf(visit).flatMap(office => [office.displayName, office.locality]),
+    ].some(value => value?.toLowerCase().includes(searchQuery.toLowerCase()))
   ) || [];
 
   if (isLoading) {
@@ -337,7 +350,7 @@ export function AdminVisits() {
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Search this page by visit ID or lead ID"
+                  placeholder="Search this page by name, phone or office"
                   aria-label="Search this page of visits"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -381,9 +394,8 @@ export function AdminVisits() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Visit ID</TableHead>
-                    <TableHead>Lead</TableHead>
-                    <TableHead>Listings</TableHead>
+                    <TableHead>Requested by</TableHead>
+                    <TableHead>Office</TableHead>
                     <TableHead>Preferred Slots</TableHead>
                     <TableHead>Visitors</TableHead>
                     <TableHead>Status</TableHead>
@@ -397,31 +409,32 @@ export function AdminVisits() {
                   {filteredVisits.map((visit) => (
                     <TableRow key={visit.visitRequestId}>
                       <TableCell>
-                        <div className="font-mono text-xs">
-                          {visit.visitRequestId.substring(0, 8)}...
-                        </div>
+                        <div className="text-sm font-medium text-foreground">{visitorName(visit)}</div>
+                        {visit.contact?.phone && (
+                          <a href={`tel:${visit.contact.phone}`} className="block text-sm text-muted-foreground hover:underline">
+                            {visit.contact.phone}
+                          </a>
+                        )}
+                        {visit.contact?.email && (
+                          <a href={`mailto:${visit.contact.email}`} className="block text-sm text-muted-foreground hover:underline">
+                            {visit.contact.email}
+                          </a>
+                        )}
                       </TableCell>
                       <TableCell>
-                        <Link 
-                          to={`/admin/leads`}
-                          className="text-blue-600 hover:underline text-sm"
-                        >
-                          {visit.leadId.substring(0, 8)}...
-                        </Link>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {visit.listingIds.slice(0, 2).map((listingId) => (
-                            <Badge key={listingId} variant="outline" className="text-xs">
-                              <Building2 className="h-3 w-3 mr-1" />
-                              {listingId.substring(0, 6)}...
-                            </Badge>
+                        <div className="space-y-1">
+                          {officesOf(visit).map((office) => (
+                            <div key={office.listingId} className="text-sm">
+                              {office.displayName ? (
+                                <Link to={`/admin/listings/${office.listingId}`} className="text-blue-600 hover:underline">
+                                  {office.displayName}
+                                </Link>
+                              ) : (
+                                <span className="text-muted-foreground">{officeName(office)}</span>
+                              )}
+                              {office.locality && <div className="text-muted-foreground">{office.locality}</div>}
+                            </div>
                           ))}
-                          {visit.listingIds.length > 2 && (
-                            <Badge variant="outline" className="text-xs">
-                              +{visit.listingIds.length - 2}
-                            </Badge>
-                          )}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -510,7 +523,9 @@ export function AdminVisits() {
           <DialogHeader>
             <DialogTitle>Update Site Visit</DialogTitle>
             <DialogDescription>
-              Update visit status, confirmed slot, and notes
+              {selectedVisit
+                ? `${visitorName(selectedVisit)}, for ${officesOf(selectedVisit).map(officeName).join(", ")}`
+                : "Update visit status, confirmed slot, and notes"}
             </DialogDescription>
           </DialogHeader>
           

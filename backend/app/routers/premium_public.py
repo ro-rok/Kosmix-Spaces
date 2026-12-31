@@ -1,7 +1,7 @@
 """Enhanced public API routes for premium listings."""
 import logging
 from typing import Optional, List
-from fastapi import APIRouter, Query, HTTPException, Request
+from fastapi import APIRouter, Depends, Query, HTTPException, Request
 from app.services.premium_listing_service import (
     get_premium_listing_by_slug,
     increment_listing_view,
@@ -29,6 +29,7 @@ from app.schemas.public_listing import (
 )
 from app.schemas.visit import SiteVisitCreate, VisitCreateResponse
 from app.core.errors import NotFoundError
+from app.core.rate_limit import limit
 from app.db.mongodb import get_database
 from bson import ObjectId
 
@@ -307,7 +308,8 @@ async def get_enhanced_listing_detail(slug: str, request: Request):
     return listing_to_public_response(listing, enquiry_created=enquiry_created)
 
 
-@router.post("/leads", response_model=LeadCreateResponse)
+@router.post("/leads", response_model=LeadCreateResponse,
+             dependencies=[Depends(limit("enquiry", 10, 600))])
 async def create_enhanced_lead(lead: EnquiryLeadCreate, request: Request):
     """Create an enquiry lead with enhanced tracking."""
     # Get session ID from header or cookie
@@ -352,7 +354,8 @@ async def create_enhanced_lead(lead: EnquiryLeadCreate, request: Request):
     )
 
 
-@router.post("/site-visits", response_model=VisitCreateResponse)
+@router.post("/site-visits", response_model=VisitCreateResponse,
+             dependencies=[Depends(limit("visit", 10, 600))])
 async def create_enhanced_site_visit(visit: SiteVisitCreate):
     """Create a site visit request with enhanced tracking."""
     db = get_database()

@@ -74,8 +74,6 @@ export function AdminListings() {
     error 
   } = useAdminPremiumListings({
     status: statusFilter === "all" ? undefined : statusFilter,
-    page,
-    pageSize
   });
 
   const approveMutation = useApprovePremiumListing();
@@ -149,10 +147,11 @@ export function AdminListings() {
     return matchesSearch;
   });
 
-  // For now, since API returns array directly, we'll handle pagination client-side
   const totalCount = filteredListings.length;
   const totalPages = Math.ceil(totalCount / pageSize);
-  const paginatedListings = filteredListings.slice((page - 1) * pageSize, page * pageSize);
+  // A deletion or a new search can leave the chosen page past the end
+  const shownPage = Math.min(page, Math.max(1, totalPages));
+  const paginatedListings = filteredListings.slice((shownPage - 1) * pageSize, shownPage * pageSize);
 
   if (isLoading) {
     return <PageLoadingAnimation text="Loading premium listings..." />;
@@ -200,13 +199,13 @@ export function AdminListings() {
                 <Input
                   placeholder="Search by name or locality..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
                   className="pl-9 btn-premium"
                 />
               </div>
             </div>
             <div className="w-full sm:w-48">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setPage(1); }}>
                 <SelectTrigger aria-label="Filter by status" className="btn-premium">
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
@@ -275,7 +274,7 @@ export function AdminListings() {
                       </p>
                     </div>
                     
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" className="flex-1 btn-premium" asChild>
                         <Link to={`/admin/listings/${listing.listingId}`}>
                           <Eye className="h-4 w-4" />
@@ -471,29 +470,29 @@ export function AdminListings() {
       {totalPages > 1 && (
         <div className="card-premium animate-slide-up" style={{ animationDelay: '0.2s' }}>
           <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="text-sm text-muted-premium">
-                Showing {((page - 1) * pageSize) + 1} to {Math.min(page * pageSize, totalCount)} of {totalCount} listings
+                Showing {((shownPage - 1) * pageSize) + 1} to {Math.min(shownPage * pageSize, totalCount)} of {totalCount} listings
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setPage(page - 1)}
-                  disabled={page <= 1}
+                  onClick={() => setPage(shownPage - 1)}
+                  disabled={shownPage <= 1}
                   className="btn-premium"
                 >
                   Previous
                 </Button>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                    const pageNum = Math.max(1, Math.min(totalPages - 4, page - 2)) + i;
+                    const pageNum = Math.max(1, Math.min(totalPages - 4, shownPage - 2)) + i;
                     if (pageNum > totalPages) return null;
                     
                     return (
                       <Button
                         key={pageNum}
-                        variant={pageNum === page ? "default" : "outline"}
+                        variant={pageNum === shownPage ? "default" : "outline"}
                         size="sm"
                         onClick={() => setPage(pageNum)}
                         className="btn-premium w-8"
@@ -506,8 +505,8 @@ export function AdminListings() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setPage(page + 1)}
-                  disabled={page >= totalPages}
+                  onClick={() => setPage(shownPage + 1)}
+                  disabled={shownPage >= totalPages}
                   className="btn-premium"
                 >
                   Next

@@ -44,11 +44,28 @@ class SiteVisitCreate(BaseModel):
         return list(dict.fromkeys(values))
 
 
+class VisitContact(BaseModel):
+    """Who asked for the visit. Admin responses only."""
+    name: str = ""
+    phone: str = ""
+    email: Optional[str] = None
+
+
+class VisitListing(BaseModel):
+    """An office named in a visit request."""
+    listingId: str
+    displayName: str = ""
+    locality: str = ""
+    city: str = ""
+
+
 class SiteVisitResponse(BaseModel):
     """Site visit response."""
     visitRequestId: str
     leadId: str
     listingIds: List[str]
+    contact: Optional[VisitContact] = None
+    listings: List[VisitListing] = []
     preferredSlots: List[dict]
     visitorCount: int
     status: str
